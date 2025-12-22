@@ -75,7 +75,7 @@ const Contact = () => {
             boxShadow: '0 10px 25px rgba(61, 174, 233, 0.4)',
             animation: 'float 6s ease-in-out infinite'
           }}>
-            <span style={{ fontSize: '40px' }}>📬</span>
+            <span style={{ fontSize: '54px', display: 'inline-block', transform: 'scale(2.5)' }}>📬</span>
           </div>
           <h2 style={{
             margin: 0,

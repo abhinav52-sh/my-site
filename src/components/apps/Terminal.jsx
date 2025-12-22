@@ -33,7 +33,6 @@ const Terminal = () => {
       'system-monitor': { type: 'app', appId: 'skills' },
       'terminal': { type: 'app', appId: 'terminal' },
       'settings': { type: 'app', appId: 'settings' },
-      'settings': { type: 'app', appId: 'settings' },
       'documents': { type: 'dir', appId: 'projects' },
       'games': { type: 'dir', appId: 'games' },
     },

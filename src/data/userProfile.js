@@ -33,14 +33,29 @@ export const USER_PROFILE = {
   birthDate: '2004-06-19', // YYYY-MM-DD
 
   // "About Me" section content
+  // "About Me" section content
   bio: {
-    intro: 'I build secure, scalable applications and have a passion for bridging the gap between software and hardware.',
-    description: 'From Full-Stack Web Development to Embedded Systems & AI, I enjoy applying intelligent software solutions to solve real-world problems.',
-    outro: 'I thrive in challenging environments where innovation meets practicality. Whether it\'s optimizing a database query or soldering a microcontroller, I\'m always ready to learn and build something extraordinary.'
+    intro: 'Final-year Bachelor of Software Engineering (Honours) student with a passion for Secure System Design, Agentic AI Automation, and Distributed Architectures.',
+    description: 'I bridge the gap between hardware and intelligent software to solve complex real-world problems. Experienced in full-stack development, embedded systems, and AI/ML.',
+    outro: 'Proven track record of delivering scalable web and mobile applications in agile environments. I thrive where innovation meets practicality.'
   }
 };
 
 export const TIMELINE_DATA = [
+  {
+    year: '2025',
+    title: 'Mobile App Developer Intern',
+    company: 'Tecknova IT Solutions',
+    type: 'work',
+    description: 'Building React Native ticket selling app'
+  },
+  {
+    year: '2025',
+    title: 'Honours Research',
+    company: 'Unified APT Detection',
+    type: 'education',
+    description: 'ML-based thread detection using Federated Learning'
+  },
   {
     year: '2025',
     title: 'Web Development Team Lead',
@@ -62,16 +77,21 @@ export const TIMELINE_DATA = [
     type: 'education',
     description: 'Distinction average (WAM: 79)'
   },
-  {
-    year: '2021',
-    title: 'Started University',
-    company: 'Deakin University',
-    type: 'education',
-    description: 'Beginning of tech journey'
-  }
+
 ];
 
 export const EXPERIENCE_DATA = [
+  {
+    role: 'Mobile Application Developer (Intern)',
+    company: 'Tecknova IT Solutions',
+    date: 'Present',
+    color: '#61dafb', // React Blue
+    points: [
+      'Developing a high-performance, cross-platform ticket selling application from scratch using React Native.',
+      'Collaborating closely with the web team to synchronize the mobile app with the in-development backend infrastructure.',
+      'Designing clean, intuitive mobile UI components to ensure seamless user experience across iOS and Android.'
+    ]
+  },
   {
     role: 'Web Development Team Lead',
     company: 'DataBytes - DiscountMate (Capstone)',
@@ -112,10 +132,12 @@ export const SKILLS_DATA = [
     category: 'WEB & CLOUD',
     items: [
       { label: 'ReactJS', highlight: true },
+      { label: 'React Native' },
+      { label: 'Node.js' },
       { label: 'Firebase' },
       { label: 'Stripe API' },
       { label: 'REST APIs' },
-      { label: 'HTML5/CSS3' }
+      { label: 'Tailwind CSS' }
     ]
   },
   {
@@ -125,7 +147,18 @@ export const SKILLS_DATA = [
       { label: 'Raspberry Pi' },
       { label: 'LoRaWAN', highlight: true },
       { label: 'Linux / Bash' },
+      { label: 'Docker' },
       { label: 'Git / Agile' }
+    ]
+  },
+  {
+    category: 'AI & ML',
+    items: [
+      { label: 'TensorFlow' },
+      { label: 'Python', highlight: true },
+      { label: 'Federated Learning' },
+      { label: 'Scikit-learn' },
+      { label: 'Agentic AI' }
     ]
   }
 ];

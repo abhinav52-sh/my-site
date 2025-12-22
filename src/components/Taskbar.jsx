@@ -5,7 +5,7 @@ import StartMenu from './StartMenu';
 import CalendarWidget from './CalendarWidget';
 
 const Taskbar = () => {
-  const { windows, activeId, restoreApp, minimizeApp, openApp, shutdown, hiddenApps, taskbarConfig } = useOS();
+  const { windows, activeId, restoreApp, minimizeApp, openApp, shutdown, hiddenApps, taskbarConfig, isMobile } = useOS();
   const [time, setTime] = useState(new Date());
   const [menuOpen, setMenuOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -147,7 +147,7 @@ const Taskbar = () => {
       <div
         data-context="taskbar" // Enable context menu on taskbar
         style={{
-          position: 'fixed', bottom: '10px', left: '10px', right: '10px', height: '50px',
+          position: 'fixed', bottom: '6px', left: '6px', right: '6px', height: '50px',
           background: 'var(--os-theme-card-bg, rgba(20, 20, 20, 0.8))', backdropFilter: 'blur(20px)',
           border: '1px solid var(--glass-border)', borderRadius: '12px',
           display: 'flex', alignItems: 'center', padding: '0 10px', zIndex: 5000,
@@ -189,7 +189,7 @@ const Taskbar = () => {
               }}
             >
               <img src={win.icon} width="18" alt="icon" style={{ flexShrink: 0 }} />
-              {taskbarConfig.showAppNames && (
+              {taskbarConfig.showAppNames && !isMobile && (
                 <span style={{
                   fontSize: '13px',
                   color: 'var(--os-theme-text, #ddd)',

@@ -5,38 +5,8 @@ import { trackResumeDownload } from '../../utils/analytics';
 const ROLES = ['Software Engineer', 'Full Stack Developer', 'AI Enthusiast', 'Problem Solver'];
 
 import { THEMES } from '../../data/themes';
+import { USER_PROFILE, TIMELINE_DATA, EXPERIENCE_DATA, SKILLS_DATA } from '../../data/userProfile';
 import ParticleBackground from '../ParticleBackground';
-
-const TIMELINE_DATA = [
-    {
-        year: '2025',
-        title: 'Web Development Team Lead',
-        company: 'DataBytes - DiscountMate',
-        type: 'work',
-        description: 'Leading frontend development for capstone project'
-    },
-    {
-        year: '2024',
-        title: 'Smart LoRaWAN Helmet',
-        company: 'IoT Project',
-        type: 'project',
-        description: 'Built safety monitoring system for coal miners'
-    },
-    {
-        year: '2022',
-        title: 'Software Engineering (Honours)',
-        company: 'Deakin University',
-        type: 'education',
-        description: 'Distinction average (WAM: 79)'
-    },
-    {
-        year: '2021',
-        title: 'Started University',
-        company: 'Deakin University',
-        type: 'education',
-        description: 'Beginning of tech journey'
-    }
-];
 
 const UserProfile = () => {
     const { openApp, osTheme, updateOSTheme } = useOS();
@@ -457,7 +427,7 @@ const UserProfile = () => {
                                 }} />
 
                                 <img
-                                    src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
+                                    src={USER_PROFILE.avatar}
                                     style={{
                                         width: '140px', height: '140px',
                                         borderRadius: '50%',
@@ -470,9 +440,9 @@ const UserProfile = () => {
                                     className="profile-avatar"
                                     alt="Profile"
                                 />
-                                <h2 style={{ margin: '0 0 5px 0', fontSize: '28px', fontWeight: '800', color: currentTheme.text }}>Abhinav Sharma</h2>
+                                <h2 style={{ margin: '0 0 5px 0', fontSize: '28px', fontWeight: '800', color: currentTheme.text }}>{USER_PROFILE.name}</h2>
                                 <div style={{ height: '24px', marginBottom: '5px' }}>
-                                    <Typewriter texts={ROLES} theme={currentTheme} />
+                                    <Typewriter texts={USER_PROFILE.roles} theme={currentTheme} />
                                 </div>
                                 <div style={{ color: '#888', fontSize: '13px', marginTop: '8px' }}>
                                     <span style={{ position: 'relative', display: 'inline-block' }}>
@@ -545,9 +515,9 @@ const UserProfile = () => {
 
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px 0', borderTop: `1px solid ${currentTheme.accent}20` }}>
                                 <span style={{ fontSize: '13px', color: currentTheme.text }}>WAM Score</span>
-                                <span style={{ fontSize: '20px', fontWeight: 'bold', color: '#2ecc71', textShadow: '0 0 10px rgba(46, 204, 113, 0.5)' }}>79</span>
+                                <span style={{ fontSize: '20px', fontWeight: 'bold', color: '#2ecc71', textShadow: '0 0 10px rgba(46, 204, 113, 0.5)' }}>{USER_PROFILE.stats.wam}</span>
                             </div>
-                            <div style={{ fontSize: '11px', color: '#666', textAlign: 'right' }}>Distinction Average</div>
+                            <div style={{ fontSize: '11px', color: '#666', textAlign: 'right' }}>{USER_PROFILE.stats.wamLabel}</div>
                         </div>
 
                         {/* Contact Info */}
@@ -644,10 +614,10 @@ const UserProfile = () => {
                                     borderLeft: `4px solid ${currentTheme.accent}`,
                                     transition: 'all 0.5s ease'
                                 }}>
-                                    I build <strong style={{ color: currentTheme.accent }}>secure, scalable applications</strong> and have a passion for bridging the gap between software and hardware.
-                                    From <strong style={{ color: currentTheme.accent }}>Full-Stack Web Development</strong> to <strong style={{ color: currentTheme.accent }}>Embedded Systems & AI</strong>, I enjoy applying intelligent software solutions to solve real-world problems.
+                                    {USER_PROFILE.bio.intro}
+                                    {USER_PROFILE.bio.description}
                                     <br /><br />
-                                    I thrive in challenging environments where innovation meets practicality. Whether it's optimizing a database query or soldering a microcontroller, I'm always ready to learn and build something extraordinary.
+                                    {USER_PROFILE.bio.outro}
                                 </p>
                             </Section>
                         </FadeInSection>
@@ -661,95 +631,45 @@ const UserProfile = () => {
 
                         <FadeInSection>
                             <Section title="Experience" theme={currentTheme}>
-                                <ExpItem
-                                    role="Web Development Team Lead"
-                                    company="DataBytes - DiscountMate (Capstone)"
-                                    date="Apr 2025 - Present"
-                                    color={currentTheme.accent}
-                                    theme={currentTheme}
-                                >
-                                    <li>Led a 5-member development team delivering key frontend features.</li>
-                                    <li>Delivered product dashboard, forecast pages, and notifications.</li>
-                                    <li>Improved user efficiency by 25% and cut API response times by 30%.</li>
-                                    <li>Mentored 3 junior developers, reducing training time by 40%.</li>
-                                </ExpItem>
-
-                                <ExpItem
-                                    role="Developer"
-                                    company="Smart LoRaWAN Helmet"
-                                    date="Aug 2024 - Sep 2024"
-                                    color="#2ecc71"
-                                    theme={currentTheme}
-                                >
-                                    <li>Built an IoT-based helmet to monitor biometrics for coal mine workers.</li>
-                                    <li>Implemented LoRaWAN communication and full-stack admin portal.</li>
-                                    <li>Improved worker safety by enabling real-time alerts.</li>
-                                </ExpItem>
+                                {EXPERIENCE_DATA.map((exp, index) => (
+                                    <ExpItem
+                                        key={index}
+                                        role={exp.role}
+                                        company={exp.company}
+                                        date={exp.date}
+                                        color={exp.color || currentTheme.accent}
+                                        theme={currentTheme}
+                                    >
+                                        {exp.points.map((point, i) => (
+                                            <li key={i}>{point}</li>
+                                        ))}
+                                    </ExpItem>
+                                ))}
                             </Section>
                         </FadeInSection>
 
                         <FadeInSection>
                             <Section title="Technical Skills" theme={currentTheme}>
-                                <div className="skill-category" style={{ marginBottom: '25px' }}>
-                                    <div className="cat-title" style={{
-                                        fontSize: '12px',
-                                        color: '#888',
-                                        marginBottom: '10px',
-                                        fontWeight: 'bold',
-                                        letterSpacing: '1px'
-                                    }}>LANGUAGES & CORE</div>
-                                    <div className="tag-container" style={{
-                                        display: 'flex',
-                                        flexWrap: 'wrap',
-                                        gap: '10px'
-                                    }}>
-                                        <Tag label="Python" theme={currentTheme} />
-                                        <Tag label="C++" theme={currentTheme} />
-                                        <Tag label="C#" theme={currentTheme} />
-                                        <Tag label="JavaScript (ES6+)" theme={currentTheme} />
-                                        <Tag label=".NET Framework" theme={currentTheme} />
+                                {SKILLS_DATA.map((cat, index) => (
+                                    <div key={index} className="skill-category" style={{ marginBottom: '25px' }}>
+                                        <div className="cat-title" style={{
+                                            fontSize: '12px',
+                                            color: '#888',
+                                            marginBottom: '10px',
+                                            fontWeight: 'bold',
+                                            letterSpacing: '1px'
+                                        }}>{cat.category}</div>
+                                        <div className="tag-container" style={{
+                                            display: 'flex',
+                                            flexWrap: 'wrap',
+                                            gap: '10px'
+                                        }}>
+                                            {cat.items.map((skill, i) => (
+                                                <Tag key={i} label={skill.label} highlight={skill.highlight} theme={currentTheme} />
+                                            ))}
+                                        </div>
                                     </div>
-                                </div>
-                                <div className="skill-category" style={{ marginBottom: '25px' }}>
-                                    <div className="cat-title" style={{
-                                        fontSize: '12px',
-                                        color: '#888',
-                                        marginBottom: '10px',
-                                        fontWeight: 'bold',
-                                        letterSpacing: '1px'
-                                    }}>WEB & CLOUD</div>
-                                    <div className="tag-container" style={{
-                                        display: 'flex',
-                                        flexWrap: 'wrap',
-                                        gap: '10px'
-                                    }}>
-                                        <Tag label="ReactJS" highlight theme={currentTheme} />
-                                        <Tag label="Firebase" theme={currentTheme} />
-                                        <Tag label="Stripe API" theme={currentTheme} />
-                                        <Tag label="REST APIs" theme={currentTheme} />
-                                        <Tag label="HTML5/CSS3" theme={currentTheme} />
-                                    </div>
-                                </div>
-                                <div className="skill-category" style={{ marginBottom: '25px' }}>
-                                    <div className="cat-title" style={{
-                                        fontSize: '12px',
-                                        color: '#888',
-                                        marginBottom: '10px',
-                                        fontWeight: 'bold',
-                                        letterSpacing: '1px'
-                                    }}>HARDWARE & SYSTEMS</div>
-                                    <div className="tag-container" style={{
-                                        display: 'flex',
-                                        flexWrap: 'wrap',
-                                        gap: '10px'
-                                    }}>
-                                        <Tag label="Arduino" theme={currentTheme} />
-                                        <Tag label="Raspberry Pi" theme={currentTheme} />
-                                        <Tag label="LoRaWAN" highlight theme={currentTheme} />
-                                        <Tag label="Linux / Bash" theme={currentTheme} />
-                                        <Tag label="Git / Agile" theme={currentTheme} />
-                                    </div>
-                                </div>
+                                ))}
                             </Section>
                         </FadeInSection>
 

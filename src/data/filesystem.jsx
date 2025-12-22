@@ -1,6 +1,6 @@
 import React from 'react';
 
-const ProjectLayout = ({ img, title, date, desc, stack }) => (
+const ProjectLayout = ({ img, title, date, desc, stack, link }) => (
   <>
     <img src={img} className="hero-img" alt={title} />
     <div className="content-pad">
@@ -11,6 +11,26 @@ const ProjectLayout = ({ img, title, date, desc, stack }) => (
       <ul>
         {stack.map((s, i) => <li key={i}>{s}</li>)}
       </ul>
+      {link && (
+        <a
+          href={link}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{
+            display: 'inline-block',
+            marginTop: '15px',
+            padding: '8px 16px',
+            background: 'var(--os-theme-accent, #3daee9)',
+            color: '#fff',
+            textDecoration: 'none',
+            borderRadius: '6px',
+            fontSize: '13px',
+            fontWeight: 600
+          }}
+        >
+          View Project
+        </a>
+      )}
     </div>
   </>
 );
@@ -174,9 +194,31 @@ export const fileSystem = {
         date="Aug 2024 - Sep 2024"
         desc="Built an IoT-based helmet to monitor biometrics and environmental hazards for coal mine workers."
         stack={["LoRaWAN communication", "Full-stack admin portal", "Arduino & Raspberry Pi"]}
+        link="https://www.instructables.com/LoRaWAN-Based-Smart-Helmet-for-Coal-Mine-Workers/"
       />
     )
   },
+
+  proj_apt: {
+    title: "APT Detection Research",
+    icon: "https://cdn-icons-png.flaticon.com/512/3067/3067451.png",
+    width: 600,
+    height: 600,
+    category: "research", // Special category
+    desktop: false,
+    startMenu: true,
+    pinned: true,
+    content: (
+      <ProjectLayout
+        img="https://images.unsplash.com/photo-1550751827-4bd374c3f58b?q=80&w=1000&auto=format&fit=crop"
+        title="Unified APT Detection"
+        date="In Progress (Honours Thesis)"
+        desc="Developing a multi-branch Deep Learning framework to detect Advanced Persistent Threats (APTs) by fusing heterogenous data. Implementing Federated Learning with Flower framework."
+        stack={["Federated Learning", "Python & TensorFlow", "Cybersecurity", "Deep Learning"]}
+      />
+    )
+  },
+
   proj_capstone: {
     title: "DiscountMate",
     icon: "https://cdn-icons-png.flaticon.com/512/1087/1087815.png",

@@ -3,7 +3,8 @@ import { useOS } from '../../context/OSContext';
 import { fileSystem } from '../../data/filesystem';
 
 const FileExplorer = () => {
-  const { openApp, hiddenApps, openProperties } = useOS();
+  const { openApp, hiddenApps, openProperties, isMobile } = useOS();
+
 
   // Default to projects since Home is gone
   const [currentPath, setCurrentPath] = useState('projects');
@@ -16,13 +17,14 @@ const FileExplorer = () => {
       .map(key => ({
         id: key,
         label: fileSystem[key].title,
-        icon: category === 'games' ? 'game' : 'app',
+        icon: category === 'games' ? 'game' : (category === 'research' ? 'research' : 'app'),
         action: () => openApp(key)
       }));
   };
 
   const contents = {
     projects: getItemsByCategory('projects'),
+    research: getItemsByCategory('research'),
     games: getItemsByCategory('games'),
     docs: [
       {
@@ -42,6 +44,7 @@ const FileExplorer = () => {
     if (type === 'folder') return 'https://cdn-icons-png.flaticon.com/512/3767/3767084.png';
     if (type === 'app') return 'https://cdn-icons-png.flaticon.com/512/1087/1087815.png';
     if (type === 'game') return 'https://cdn-icons-png.flaticon.com/512/808/808439.png'; // Game Controller Icon
+    if (type === 'research') return 'https://cdn-icons-png.flaticon.com/512/3067/3067451.png'; // Microscope/Research Icon
     if (type === 'pdf') return 'https://cdn-icons-png.flaticon.com/512/337/337946.png';
     if (type === 'txt') return 'https://cdn-icons-png.flaticon.com/512/2921/2921222.png';
     return '';
@@ -49,6 +52,7 @@ const FileExplorer = () => {
 
   const handleContextMenu = (e, itemId) => {
     e.preventDefault();
+    e.stopPropagation(); // Stop bubbling to window/desktop
     setContextMenu({
       show: true,
       x: e.clientX,
@@ -62,18 +66,23 @@ const FileExplorer = () => {
   };
 
   return (
-    <div style={{ display: 'flex', height: '100%', background: 'transparent' }} onClick={handleCloseMenu}>
+    <div
+      style={{ display: 'flex', height: '100%', background: 'transparent' }}
+      onClick={handleCloseMenu}
+      onContextMenu={(e) => e.stopPropagation()} // Stop propagation from empty areas
+    >
       {/* Sidebar */}
-      <div style={{ width: '160px', background: 'var(--os-theme-card-bg)', padding: '15px', borderRight: '1px solid rgba(255,255,255,0.05)', fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '5px', transition: 'background 0.5s ease' }}>
-        <div style={{ color: '#666', marginBottom: '5px', fontWeight: 700, fontSize: '11px' }}>LOCATIONS</div>
+      <div style={{ width: isMobile ? '60px' : '160px', background: 'var(--os-theme-card-bg)', padding: isMobile ? '15px 5px' : '15px', borderRight: '1px solid rgba(255,255,255,0.05)', fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '5px', transition: 'width 0.3s ease' }}>
+        <div style={{ color: '#666', marginBottom: '5px', fontWeight: 700, fontSize: '11px', textAlign: isMobile ? 'center' : 'left' }}>{isMobile ? 'LOC' : 'LOCATIONS'}</div>
 
         {/* Removed Home Sidebar Item */}
-        <SidebarItem label="Projects" active={currentPath === 'projects'} onClick={() => setCurrentPath('projects')} icon="🚀" />
-        <SidebarItem label="Games" active={currentPath === 'games'} onClick={() => setCurrentPath('games')} icon="🎮" />
-        <SidebarItem label="Documents" active={currentPath === 'docs'} onClick={() => setCurrentPath('docs')} icon="📄" />
+        <SidebarItem label="Projects" active={currentPath === 'projects'} onClick={() => setCurrentPath('projects')} icon="🚀" isMobile={isMobile} />
+        <SidebarItem label="Research" active={currentPath === 'research'} onClick={() => setCurrentPath('research')} icon="🔬" isMobile={isMobile} />
+        <SidebarItem label="Games" active={currentPath === 'games'} onClick={() => setCurrentPath('games')} icon="🎮" isMobile={isMobile} />
+        <SidebarItem label="Documents" active={currentPath === 'docs'} onClick={() => setCurrentPath('docs')} icon="📄" isMobile={isMobile} />
 
-        <div style={{ color: '#666', marginTop: '15px', marginBottom: '5px', fontWeight: 700, fontSize: '11px' }}>DRIVES</div>
-        <SidebarItem label="512GB NVMe" icon="💾" />
+        <div style={{ color: '#666', marginTop: '15px', marginBottom: '5px', fontWeight: 700, fontSize: '11px', textAlign: isMobile ? 'center' : 'left' }}>{isMobile ? 'DSK' : 'DRIVES'}</div>
+        <SidebarItem label="512GB NVMe" icon="💾" isMobile={isMobile} />
       </div>
 
       {/* Main Content */}
@@ -136,19 +145,21 @@ const FileExplorer = () => {
   );
 };
 
-const SidebarItem = ({ label, active, onClick, icon }) => (
+const SidebarItem = ({ label, active, onClick, icon, isMobile }) => (
   <div
     onClick={onClick}
+    title={label}
     style={{
       padding: '8px 10px', borderRadius: '4px', cursor: 'pointer',
       background: active ? 'var(--os-theme-accent, #3daee9)33' : 'transparent',
       color: active ? 'var(--os-theme-accent, #3daee9)' : '#ccc', display: 'flex', gap: '10px',
+      justifyContent: isMobile ? 'center' : 'flex-start',
       transition: 'all 0.2s'
     }}
     onMouseEnter={(e) => !active && (e.currentTarget.style.background = 'rgba(255,255,255,0.05)')}
     onMouseLeave={(e) => !active && (e.currentTarget.style.background = 'transparent')}
   >
-    <span>{icon}</span> {label}
+    <span>{icon}</span> {!isMobile && label}
   </div>
 );
 

@@ -3,7 +3,7 @@ import { useOS } from '../context/OSContext';
 import { fileSystem } from '../data/filesystem';
 
 const StartMenu = forwardRef(({ isOpen, onClose, toggleLogout }, ref) => {
-  const { openApp, hiddenApps } = useOS();
+  const { openApp, hiddenApps, isMobile } = useOS();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState('pinned'); // 'pinned' or 'all'
 
@@ -51,9 +51,11 @@ const StartMenu = forwardRef(({ isOpen, onClose, toggleLogout }, ref) => {
       style={{
         position: 'fixed',
         bottom: '70px',
-        left: '10px',
-        width: '380px',
+        left: isMobile ? '50%' : '10px',
+        width: isMobile ? '90vw' : '380px',
         height: '550px',
+        maxHeight: '80vh',
+        transform: isMobile ? 'translateX(-50%)' : 'none',
         background: 'var(--os-theme-card-bg, rgba(30, 30, 35, 0.85))',
         backdropFilter: 'blur(40px)',
         border: '1px solid rgba(255,255,255,0.1)',

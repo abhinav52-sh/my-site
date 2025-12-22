@@ -14,6 +14,17 @@ export const OSProvider = ({ children }) => {
   const [propTargetId, setPropTargetId] = useState(null);
   const [hiddenApps, setHiddenApps] = useState([]);
 
+  // NEW: Mobile Detection
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+
+  useEffect(() => {
+    const handleResize = () => {
+      setIsMobile(window.innerWidth < 768);
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
   // NEW: Desktop Icon Positions State
   const [desktopIcons, setDesktopIcons] = useState([]);
 
@@ -94,7 +105,7 @@ export const OSProvider = ({ children }) => {
       ...params, // Merge additional params
       zIndex: zCounter + 1,
       minimized: false,
-      maximized: false,
+      maximized: isMobile ? true : false, // Auto-maximize on mobile
       x: Math.max(0, startX),
       y: Math.max(0, startY)
     };
@@ -289,6 +300,9 @@ export const OSProvider = ({ children }) => {
   // Apply accent color to CSS variables
   useEffect(() => {
     document.documentElement.style.setProperty('--accent', themeConfig.accentColor);
+    // Sync with OS theme accent to ensure universal application
+    document.documentElement.style.setProperty('--os-theme-accent', themeConfig.accentColor);
+
     document.documentElement.style.setProperty('--window-opacity', themeConfig.windowOpacity);
     document.documentElement.classList.toggle('retro-mode', themeConfig.retroMode);
 
@@ -310,7 +324,8 @@ export const OSProvider = ({ children }) => {
       osTheme, updateOSTheme, // Global OS Theme
       particlesEnabled, toggleParticles, // Particle Effects Toggle
       soundEnabled, toggleSound, // Sound Effects
-      snapState, setSnapState // Global Snap Preview State
+      snapState, setSnapState, // Global Snap Preview State
+      isMobile // Export isMobile for other components
     }}>
       {children}
     </OSContext.Provider>

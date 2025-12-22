@@ -56,7 +56,7 @@ const ControlBtn = ({ onClick, icon, color, isClose, title }) => (
 import { THEMES } from '../data/themes';
 
 const Window = ({ win }) => {
-  const { windows, focusApp, closeApp, minimizeApp, maximizeApp, activeId, themeConfig, soundEnabled, snapState, setSnapState, osTheme } = useOS();
+  const { windows, focusApp, closeApp, minimizeApp, maximizeApp, activeId, themeConfig, soundEnabled, snapState, setSnapState, osTheme, isMobile } = useOS();
   const [pos, setPos] = useState({ x: win.x, y: win.y, w: win.width, h: win.height });
   const [isDragging, setIsDragging] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
@@ -408,11 +408,20 @@ const Window = ({ win }) => {
   // --- DYNAMIC STYLES ---
   // The secret sauce for the animation logic
   const getStyles = () => {
+    // 0. Mobile Force Fullscreen
+    if (isMobile) {
+      return {
+        top: '0px', left: '0px', width: '100vw', height: 'calc(100vh - 60px)', // Leave space for taskbar
+        borderRadius: '0px', border: 'none',
+        transition: 'all 0.3s ease'
+      };
+    }
+
     // 1. Maximized State
     if (win.maximized) {
       return {
-        top: 0, left: 0, width: '100%', height: 'calc(100vh - 70px)',
-        borderRadius: 0, border: 'none',
+        top: '6px', left: '6px', width: 'calc(100% - 12px)', height: 'calc(100vh - 70px)',
+        borderRadius: '12px', border: 'none',
         transition: 'all 0.4s var(--ease-window)' // Smooth resize to max
       };
     }
@@ -495,15 +504,17 @@ const Window = ({ win }) => {
           onMouseDown={(e) => e.stopPropagation()}
         >
           <ControlBtn onClick={handleMinimize} color="#f1c40f" icon="M6,12 L18,12" title="Minimize" />
-          <ControlBtn
-            onClick={handleMaximize}
-            color="#2ecc71"
-            icon={win.maximized
-              ? "M6,8 L6,18 L16,18 L16,8 Z M8,6 L18,6 L18,16"
-              : "M6,6 L18,6 L18,18 L6,18 Z"
-            }
-            title={win.maximized ? "Restore" : "Maximize"}
-          />
+          {!isMobile && (
+            <ControlBtn
+              onClick={handleMaximize}
+              color="#2ecc71"
+              icon={win.maximized
+                ? "M6,8 L6,18 L16,18 L16,8 Z M8,6 L18,6 L18,16"
+                : "M6,6 L18,6 L18,18 L6,18 Z"
+              }
+              title={win.maximized ? "Restore" : "Maximize"}
+            />
+          )}
           <ControlBtn onClick={() => closeApp(win.id)} color="#e74c3c" icon="M6,6 L18,18 M18,6 L6,18" isClose title="Close" />
         </div>
       </div>
@@ -512,7 +523,7 @@ const Window = ({ win }) => {
         {renderContent()}
       </div>
 
-      {!win.maximized && (
+      {!win.maximized && !isMobile && (
         <>
           {/* Corners */}
           <ResizeHandle cursor="nw-resize" top={0} left={0} onMouseDown={(e) => handleResizeDown(e, 'nw')} />
