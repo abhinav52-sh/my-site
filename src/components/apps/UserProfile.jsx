@@ -432,7 +432,7 @@ const UserProfile = () => {
                                         width: '140px', height: '140px',
                                         borderRadius: '50%',
                                         border: `4px solid ${currentTheme.cardBg}`,
-                                        background: '#000',
+                                        background: `${currentTheme.accent}50`,
                                         marginBottom: '15px',
                                         boxShadow: `0 0 20px ${currentTheme.accent}50`,
                                         transition: 'transform 0.3s'

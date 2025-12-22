@@ -13,7 +13,7 @@ export const USER_PROFILE = {
   email: 'abhinav431@gmail.com',
   phone: '+61 414 351 888',
   linkedin: 'https://linkedin.com/in/abhinav431',
-  avatar: 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png',
+  avatar: '/personal_image.png',
 
   // Typewriter effect roles
   roles: [
