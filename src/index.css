@@ -20,7 +20,8 @@ body {
   font-family: 'Inter', sans-serif;
   font-size: var(--base-font-size, 14px);
   color: var(--text-main);
-  background: var(--bg-wallpaper) no-repeat center center/cover;
+  background: #000;
+  /* Set to black to match boot screen and prevent wallpaper flash */
   height: 100vh;
   user-select: none;
   cursor: default;
@@ -412,7 +413,7 @@ ul {
   max-height: 200px;
   overflow-y: auto;
   display: flex;
-  flexDirection: column;
+  flex-direction: column;
   min-width: 150px;
 }
 
