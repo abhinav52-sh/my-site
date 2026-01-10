@@ -13,6 +13,7 @@ import Game2048 from './games/Game2048';
 import TicTacToe from './games/TicTacToe';
 import MazeGame from './games/MazeGame';
 import TetrisGame from './games/TetrisGame';
+import Notepad from './apps/Notepad';
 
 const ResizeHandle = ({ cursor, top, bottom, left, right, width, height, onMouseDown }) => (
   <div
@@ -380,7 +381,7 @@ const Window = ({ win }) => {
 
   const renderContent = () => {
     switch (win.type) {
-      case 'terminal': return <Terminal />;
+      case 'terminal': return <Terminal initialInput={win.initialInput} />;
       case 'explorer': return <FileExplorer />;
       case 'monitor': return <SystemMonitor />;
       case 'profile': return <UserProfile />;
@@ -398,6 +399,8 @@ const Window = ({ win }) => {
         return <MazeGame />;
       case 'game_tetris':
         return <TetrisGame />;
+      case 'notepad':
+        return <Notepad />;
       default:
         return win.content;
     }

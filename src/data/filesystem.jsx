@@ -108,6 +108,18 @@ export const fileSystem = {
     pinned: false
   },
 
+  notepad: {
+    title: "Notepad",
+    icon: "https://img.icons8.com/fluency/96/notepad.png",
+    width: 600,
+    height: 450,
+    type: "notepad",
+    category: "system",
+    desktop: true,
+    startMenu: true,
+    pinned: true
+  },
+
   settings: {
     title: "Settings",
     icon: "https://img.icons8.com/fluency/96/settings.png",

@@ -3,12 +3,12 @@ import { useOS } from '../../context/OSContext';
 import { fileSystem } from '../../data/filesystem';
 import { THEMES } from '../../data/themes';
 
-const Terminal = () => {
+const Terminal = ({ initialInput }) => {
   const { openApp, closeApp, updateOSTheme } = useOS();
   const [history, setHistory] = useState([
     { type: 'output', text: "Welcome to AbhinavOS v5.0\nType 'help' to see available commands or 'ls' to list apps." }
   ]);
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(initialInput || "");
   const [commandHistory, setCommandHistory] = useState([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
   const [currentPath, setCurrentPath] = useState([]); // [] = root, ['projects'] = projects dir

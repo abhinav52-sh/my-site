@@ -10,6 +10,8 @@ import ParticleBackground from './components/ParticleBackground';
 
 import { OS_CONFIG } from './data/config';
 
+import { USER_PROFILE } from './data/userProfile';
+
 const OSInterface = () => {
   const {
     windows,
@@ -49,8 +51,38 @@ const OSInterface = () => {
     }
   }, [windows, viewedProjects]);
 
+  // Boot Sequence with Image Preloading
   useEffect(() => {
-    setTimeout(() => setBooting(false), OS_CONFIG.boot.loadingScreenDuration);
+    const preloadImages = async () => {
+      const imageUrls = [
+        '/wallpaper.png',
+        USER_PROFILE.avatar
+      ];
+
+      const promises = imageUrls.map(src => {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.src = src;
+          // Resolve on both load and error to prevent hanging
+          img.onload = () => resolve();
+          img.onerror = () => resolve();
+        });
+      });
+
+      await Promise.all(promises);
+    };
+
+    const runBootSequence = async () => {
+      // Run preloading and minimum timer in parallel
+      await Promise.all([
+        preloadImages(),
+        new Promise(resolve => setTimeout(resolve, OS_CONFIG.boot.loadingScreenDuration))
+      ]);
+
+      setBooting(false);
+    };
+
+    runBootSequence();
   }, []);
 
   // Track openApp/maximizeApp reference to avoid stale closures in timeout
@@ -64,16 +96,42 @@ const OSInterface = () => {
 
   const hasScheduledLaunch = useRef(false);
 
-  // Auto-open User Profile after boot
+  const searchLaunchApp = useRef(null);
+
+  // Parse URL for Search/Bangs on mount
+  useEffect(() => {
+    const path = window.location.pathname;
+    const params = new URLSearchParams(window.location.search);
+    const term = params.get('term');
+
+    if ((path.includes('/search') || path.includes('/q')) && term) {
+      const lowerTerm = term.toLowerCase();
+      // Map terms to App IDs
+      if (['terminal', 'term', 'cmd', 'command', 'console', 'cli', 'code'].some(k => lowerTerm.includes(k))) {
+        searchLaunchApp.current = { id: 'terminal', params: { initialInput: term } };
+      } else if (['contact', 'mail', 'email', 'message', 'msg'].some(k => lowerTerm.includes(k))) {
+        searchLaunchApp.current = { id: 'contact' };
+      } else if (['profile', 'about', 'me', 'home', 'bio', 'intro'].some(k => lowerTerm.includes(k))) {
+        searchLaunchApp.current = { id: 'about' };
+      } else {
+        // Fallback for unknown terms -> User Profile
+        searchLaunchApp.current = { id: 'about' };
+      }
+    }
+  }, []);
+
+  // Auto-open User Profile (or Search Result) after boot
   useEffect(() => {
     if (!booting && !hasScheduledLaunch.current) {
       hasScheduledLaunch.current = true;
+      const launchData = searchLaunchApp.current || { id: 'about' };
+
       const timer = setTimeout(() => {
-        openAppRef.current('about');
+        openAppRef.current(launchData.id, launchData.params);
 
         // Maximize after delay
         setTimeout(() => {
-          maximizeAppRef.current('about');
+          maximizeAppRef.current(launchData.id);
         }, OS_CONFIG.boot.autoMaximizeDelay);
       }, OS_CONFIG.boot.autoLaunchDelay);
       return () => clearTimeout(timer);
