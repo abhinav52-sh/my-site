@@ -1,5 +1,24 @@
 import React, { useState, useEffect, useCallback } from 'react';
 
+function canMove(grid) {
+  // Check for empty cells
+  for (let i = 0; i < 4; i++) {
+    for (let j = 0; j < 4; j++) {
+      if (grid[i][j] === 0) return true;
+    }
+  }
+
+  // Check for adjacent equal tiles
+  for (let i = 0; i < 4; i++) {
+    for (let j = 0; j < 4; j++) {
+      if (j < 3 && grid[i][j] === grid[i][j + 1]) return true;
+      if (i < 3 && grid[i][j] === grid[i + 1][j]) return true;
+    }
+  }
+
+  return false;
+}
+
 const Game2048 = () => {
   const [grid, setGrid] = useState([]);
   const [score, setScore] = useState(0);
@@ -128,25 +147,6 @@ const Game2048 = () => {
       }
     }
   }, [grid, score, gameState, hasWon, highScore]);
-
-  const canMove = (grid) => {
-    // Check for empty cells
-    for (let i = 0; i < 4; i++) {
-      for (let j = 0; j < 4; j++) {
-        if (grid[i][j] === 0) return true;
-      }
-    }
-
-    // Check for adjacent equal tiles
-    for (let i = 0; i < 4; i++) {
-      for (let j = 0; j < 4; j++) {
-        if (j < 3 && grid[i][j] === grid[i][j + 1]) return true;
-        if (i < 3 && grid[i][j] === grid[i + 1][j]) return true;
-      }
-    }
-
-    return false;
-  };
 
   useEffect(() => {
     const handleKeyDown = (e) => {

@@ -1,7 +1,19 @@
 import React from 'react';
+import { useOS } from '../context/OSContext';
+import { getLayoutMetrics } from '../utils/layout';
 
 const SnapPreview = ({ snapState }) => {
+  const { layoutMode } = useOS();
+
   if (!snapState) return null;
+
+  // Mirror the geometry Window.jsx will apply on drop, inset by a 10px margin
+  const { menuBar, taskbar } = getLayoutMetrics(layoutMode);
+  const top = menuBar + 10;
+  const bottomInset = taskbar + 14;
+  const fullH = `calc(100vh - ${top + bottomInset}px)`;
+  const halfH = `calc((100vh - ${top + bottomInset}px) / 2 - 5px)`;
+  const halfTop = `calc(${top}px + (100vh - ${top + bottomInset}px) / 2 + 5px)`;
 
   const getPreviewStyle = () => {
     const baseStyle = {
@@ -18,68 +30,19 @@ const SnapPreview = ({ snapState }) => {
 
     switch (snapState) {
       case 'left':
-        return {
-          ...baseStyle,
-          top: '10px',
-          left: '10px',
-          width: 'calc(50% - 15px)',
-          height: 'calc(100vh - 90px)' // Account for taskbar + margins
-        };
-
+        return { ...baseStyle, top, left: '10px', width: 'calc(50% - 15px)', height: fullH };
       case 'right':
-        return {
-          ...baseStyle,
-          top: '10px',
-          right: '10px',
-          width: 'calc(50% - 15px)',
-          height: 'calc(100vh - 90px)'
-        };
-
+        return { ...baseStyle, top, right: '10px', width: 'calc(50% - 15px)', height: fullH };
       case 'top':
-        return {
-          ...baseStyle,
-          top: '10px',
-          left: '10px',
-          width: 'calc(100% - 20px)',
-          height: 'calc(100vh - 90px)'
-        };
-
+        return { ...baseStyle, top, left: '10px', width: 'calc(100% - 20px)', height: fullH };
       case 'top-left':
-        return {
-          ...baseStyle,
-          top: '10px',
-          left: '10px',
-          width: 'calc(50% - 15px)',
-          height: 'calc(50vh - 45px)'
-        };
-
+        return { ...baseStyle, top, left: '10px', width: 'calc(50% - 15px)', height: halfH };
       case 'top-right':
-        return {
-          ...baseStyle,
-          top: '10px',
-          right: '10px',
-          width: 'calc(50% - 15px)',
-          height: 'calc(50vh - 45px)'
-        };
-
+        return { ...baseStyle, top, right: '10px', width: 'calc(50% - 15px)', height: halfH };
       case 'bottom-left':
-        return {
-          ...baseStyle,
-          bottom: '80px',
-          left: '10px',
-          width: 'calc(50% - 15px)',
-          height: 'calc(50vh - 45px)'
-        };
-
+        return { ...baseStyle, top: halfTop, left: '10px', width: 'calc(50% - 15px)', height: halfH };
       case 'bottom-right':
-        return {
-          ...baseStyle,
-          bottom: '80px',
-          right: '10px',
-          width: 'calc(50% - 15px)',
-          height: 'calc(50vh - 45px)'
-        };
-
+        return { ...baseStyle, top: halfTop, right: '10px', width: 'calc(50% - 15px)', height: halfH };
       default:
         return null;
     }

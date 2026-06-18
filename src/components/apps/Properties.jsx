@@ -8,7 +8,7 @@ const Properties = () => {
   // Default data
   let data = {
     title: 'Unknown',
-    icon: 'https://cdn-icons-png.flaticon.com/512/3767/3767084.png',
+    icon: '/icons/folder.svg',
     type: 'Unknown File',
     size: '0 KB',
     location: 'C:\\Users\\Abhinav\\Desktop'

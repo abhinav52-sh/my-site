@@ -22,6 +22,7 @@ const ParticleEffect = ({ type = 'confetti', trigger }) => {
       });
     }
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- `trigger` is an imperative fire-once signal; spawning on its change is the component's contract
     setParticles(newParticles);
 
     const timeout = setTimeout(() => {

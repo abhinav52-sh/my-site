@@ -30,7 +30,7 @@ const ResizeHandle = ({ cursor, top, bottom, left, right, width, height, onMouse
   />
 );
 
-const ControlBtn = ({ onClick, icon, color, isClose, title }) => (
+const ControlBtn = ({ onClick, icon, isClose, title }) => (
   <div
     onClick={onClick}
     title={title}
@@ -55,17 +55,25 @@ const ControlBtn = ({ onClick, icon, color, isClose, title }) => (
 );
 
 import { THEMES } from '../data/themes';
+import { getLayoutMetrics } from '../utils/layout';
 
 const Window = ({ win }) => {
-  const { windows, focusApp, closeApp, minimizeApp, maximizeApp, activeId, themeConfig, soundEnabled, snapState, setSnapState, osTheme, isMobile } = useOS();
+  const { focusApp, closeApp, minimizeApp, maximizeApp, activeId, themeConfig, soundEnabled, snapState, setSnapState, osTheme, isMobile, layoutMode } = useOS();
+  const isActive = activeId === win.id;
   const [pos, setPos] = useState({ x: win.x, y: win.y, w: win.width, h: win.height });
   const [isDragging, setIsDragging] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
   const [resizeDir, setResizeDir] = useState('');
-  const [dragOffsetState, setDragOffsetState] = useState({ x: 0, y: 0 }); // Renamed to avoid conflict
   const [isSnapping, setIsSnapping] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
   const [animationType, setAnimationType] = useState(''); // 'minimize', 'maximize', 'close'
+  // The pop-in only plays once, on first mount. After that the window-opening
+  // class must NOT linger, or it overrides the close/minimize animations.
+  const [entering, setEntering] = useState(true);
+  useEffect(() => {
+    const id = setTimeout(() => setEntering(false), 420);
+    return () => clearTimeout(id);
+  }, []);
 
   const dragOffset = useRef({ x: 0, y: 0, w: 0, h: 0, startX: 0, startY: 0 });
 
@@ -109,12 +117,11 @@ const Window = ({ win }) => {
     if (soundEnabled) systemSounds.click();
     setAnimationType('minimize');
     setIsAnimating(true);
-    // Minimize instantly - no delay
-    minimizeApp(win.id);
-    // Clean up animation state after it finishes
+    // Let the minimize animation play before unmounting the window
     setTimeout(() => {
+      minimizeApp(win.id);
       setIsAnimating(false);
-    }, 150);
+    }, 140);
   };
 
   const handleMaximize = (e) => {
@@ -205,14 +212,19 @@ const Window = ({ win }) => {
           }
         }
 
+        const { menuBar } = getLayoutMetrics(layoutMode);
         const newX = e.clientX - dragOffset.current.x;
-        const newY = Math.max(0, e.clientY - dragOffset.current.y);
+        // Keep the title bar reachable: below the macOS menu bar, above the viewport bottom
+        const newY = Math.min(
+          window.innerHeight - 50,
+          Math.max(menuBar, e.clientY - dragOffset.current.y)
+        );
 
         // Enhanced snap detection zones
         const snapZone = 50;
         const cornerZone = 100; // Larger zone for corners
         const screenWidth = window.innerWidth;
-        const screenHeight = window.innerHeight - 70; // Account for taskbar
+        const screenHeight = window.innerHeight;
 
         let snapState = null;
 
@@ -221,9 +233,9 @@ const Window = ({ win }) => {
           snapState = 'top-left';
         } else if (e.clientX > screenWidth - cornerZone && e.clientY < cornerZone) {
           snapState = 'top-right';
-        } else if (e.clientX < cornerZone && e.clientY > screenHeight - cornerZone + 70) {
+        } else if (e.clientX < cornerZone && e.clientY > screenHeight - cornerZone) {
           snapState = 'bottom-left';
-        } else if (e.clientX > screenWidth - cornerZone && e.clientY > screenHeight - cornerZone + 70) {
+        } else if (e.clientX > screenWidth - cornerZone && e.clientY > screenHeight - cornerZone) {
           snapState = 'bottom-right';
         }
         // Edge detection
@@ -250,7 +262,7 @@ const Window = ({ win }) => {
         const deltaX = e.clientX - dragOffset.current.startX;
         const deltaY = e.clientY - dragOffset.current.startY;
 
-        setPos(prev => {
+        setPos(() => {
           let newX = dragOffset.current.startPosX;
           let newY = dragOffset.current.startPosY;
           let newW = dragOffset.current.startW;
@@ -284,26 +296,14 @@ const Window = ({ win }) => {
     };
 
     const handleMouseUp = () => {
-      // Apply snap if dragging and in snap state
-      // Use the global snapState from context (we need to access it via the hook, but we can't access the latest state inside the closure easily without a ref or checking the value)
-      // Actually, since handleMouseUp is defined inside the effect which has [isDragging, isResizing, resizeDir] deps, but NOT snapState, it might be stale.
-      // However, we can check the local 'isSnapping' or just trust the context if we include it in deps.
-      // BETTER: We can just check the LAST set snapState.
-      // But wait, 'snapState' from context is a value.
-
-      // Let's use a ref to track the current snap state locally to avoid dependency issues, 
-      // OR just rely on the fact that we set it.
-      // Actually, we can just pass the calculated snapState to the mouseUp handler if we refactor, 
-      // but here we are in a closure.
-
-      // SIMPLER FIX: Re-calculate the snap state in mouseUp? No, that's redundant.
-      // Let's assume we can access the latest snapState if we add it to the useEffect dependency array.
-      // But adding it to dependency array will re-attach listeners on every mouse move (if snapState changes).
-      // That's fine, snapState only changes when entering/leaving zones.
-
+      // snapState lives in context; it's in this effect's dependency array so the
+      // closure always sees the zone computed by the last mousemove
       if (isDragging && snapState) {
+        const { menuBar, taskbar } = getLayoutMetrics(layoutMode);
         const screenWidth = window.innerWidth;
-        const screenHeight = window.innerHeight - 70;
+        // Usable vertical band between menu bar and taskbar
+        const availTop = menuBar;
+        const availH = window.innerHeight - menuBar - taskbar - 8;
         const snapType = snapState;
 
         // Clear snap state IMMEDIATELY to hide preview
@@ -317,13 +317,13 @@ const Window = ({ win }) => {
             if (win.maximized) {
               maximizeApp(win.id); // Toggle to un-maximize
             }
-            setPos({ x: 0, y: 0, w: screenWidth / 2, h: screenHeight });
+            setPos({ x: 0, y: availTop, w: screenWidth / 2, h: availH });
             break;
           case 'right':
             if (win.maximized) {
               maximizeApp(win.id);
             }
-            setPos({ x: screenWidth / 2, y: 0, w: screenWidth / 2, h: screenHeight });
+            setPos({ x: screenWidth / 2, y: availTop, w: screenWidth / 2, h: availH });
             break;
           case 'top':
             // Only maximize if not already maximized
@@ -335,31 +335,26 @@ const Window = ({ win }) => {
             if (win.maximized) {
               maximizeApp(win.id);
             }
-            setPos({ x: 0, y: 0, w: screenWidth / 2, h: screenHeight / 2 });
+            setPos({ x: 0, y: availTop, w: screenWidth / 2, h: availH / 2 });
             break;
           case 'top-right':
             if (win.maximized) {
               maximizeApp(win.id);
             }
-            setPos({ x: screenWidth / 2, y: 0, w: screenWidth / 2, h: screenHeight / 2 });
+            setPos({ x: screenWidth / 2, y: availTop, w: screenWidth / 2, h: availH / 2 });
             break;
           case 'bottom-left':
             if (win.maximized) {
               maximizeApp(win.id);
             }
-            setPos({ x: 0, y: screenHeight / 2, w: screenWidth / 2, h: screenHeight / 2 });
+            setPos({ x: 0, y: availTop + availH / 2, w: screenWidth / 2, h: availH / 2 });
             break;
           case 'bottom-right':
             if (win.maximized) {
               maximizeApp(win.id);
             }
-            setPos({ x: screenWidth / 2, y: screenHeight / 2, w: screenWidth / 2, h: screenHeight / 2 });
+            setPos({ x: screenWidth / 2, y: availTop + availH / 2, w: screenWidth / 2, h: availH / 2 });
             break;
-        }
-      } else {
-        // Clear snap state even if not snapping
-        if (win.snapState) {
-          win.snapState = null;
         }
       }
 
@@ -377,7 +372,8 @@ const Window = ({ win }) => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [isDragging, isResizing, resizeDir, snapState]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pos/win values are captured once per drag gesture; re-binding the listeners on every frame would thrash
+  }, [isDragging, isResizing, resizeDir, snapState, layoutMode]);
 
   const renderContent = () => {
     switch (win.type) {
@@ -420,10 +416,12 @@ const Window = ({ win }) => {
       };
     }
 
-    // 1. Maximized State
+    // 1. Maximized State — clear the menu bar / taskbar of the active layout
     if (win.maximized) {
+      const { menuBar, taskbar } = getLayoutMetrics(layoutMode);
+      const top = menuBar + 6;
       return {
-        top: '6px', left: '6px', width: 'calc(100% - 12px)', height: 'calc(100vh - 70px)',
+        top: `${top}px`, left: '6px', width: 'calc(100% - 12px)', height: `calc(100vh - ${top + taskbar + 8}px)`,
         borderRadius: '12px', border: 'none',
         transition: 'all 0.4s var(--ease-window)' // Smooth resize to max
       };
@@ -464,12 +462,15 @@ const Window = ({ win }) => {
 
   return (
     <div
-      className={`window window-opening ${isAnimating ? `window-${animationType}` : ''}`}
+      className={`window ${isAnimating ? `window-${animationType}` : entering ? 'window-opening' : ''}`}
       style={{
         position: 'absolute',
         background: getThemeBackground(themeConfig.windowOpacity || 0.95),
         backdropFilter: 'blur(20px)',
-        boxShadow: '0 30px 60px rgba(0,0,0,0.5)',
+        // Focused window gets a subtle accent ring; unfocused ones recede
+        boxShadow: isActive
+          ? '0 30px 60px rgba(0,0,0,0.55), 0 0 0 1px color-mix(in srgb, var(--os-theme-accent, #3daee9) 35%, transparent)'
+          : '0 14px 36px rgba(0,0,0,0.35)',
         display: win.minimized && !isAnimating ? 'none' : 'flex',
         flexDirection: 'column',
         overflow: 'hidden',
@@ -496,8 +497,8 @@ const Window = ({ win }) => {
         onMouseDown={handleMouseDown}
         onDoubleClick={() => maximizeApp(win.id)}
       >
-        <div style={{ fontSize: '13px', color: 'var(--os-theme-text, #ddd)', fontWeight: 600, letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '8px', transition: 'color 0.5s ease' }}>
-          <img src={win.icon} alt="" width="14" />
+        <div style={{ fontSize: '13px', color: 'var(--os-theme-text, #ddd)', fontWeight: 600, letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '8px', opacity: isActive ? 1 : 0.55, transition: 'color 0.5s ease, opacity 0.2s ease' }}>
+          <img src={win.icon} alt="" width="16" />
           {win.title}
         </div>
 
@@ -506,11 +507,10 @@ const Window = ({ win }) => {
           style={{ display: 'flex', gap: '6px' }}
           onMouseDown={(e) => e.stopPropagation()}
         >
-          <ControlBtn onClick={handleMinimize} color="#f1c40f" icon="M6,12 L18,12" title="Minimize" />
+          <ControlBtn onClick={handleMinimize} icon="M6,12 L18,12" title="Minimize" />
           {!isMobile && (
             <ControlBtn
               onClick={handleMaximize}
-              color="#2ecc71"
               icon={win.maximized
                 ? "M6,8 L6,18 L16,18 L16,8 Z M8,6 L18,6 L18,16"
                 : "M6,6 L18,6 L18,18 L6,18 Z"
@@ -518,7 +518,7 @@ const Window = ({ win }) => {
               title={win.maximized ? "Restore" : "Maximize"}
             />
           )}
-          <ControlBtn onClick={() => closeApp(win.id)} color="#e74c3c" icon="M6,6 L18,18 M18,6 L6,18" isClose title="Close" />
+          <ControlBtn onClick={handleClose} icon="M6,6 L18,18 M18,6 L6,18" isClose title="Close" />
         </div>
       </div>
 

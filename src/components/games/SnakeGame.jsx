@@ -17,6 +17,50 @@ const SnakeGame = () => {
     tileSize: 20
   });
 
+  function draw() {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const game = gameRef.current;
+
+    // Clear
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Grid
+    ctx.strokeStyle = '#111';
+    for (let i = 0; i <= game.gridSize; i++) {
+      ctx.beginPath();
+      ctx.moveTo(i * game.tileSize, 0);
+      ctx.lineTo(i * game.tileSize, canvas.height);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i * game.tileSize);
+      ctx.lineTo(canvas.width, i * game.tileSize);
+      ctx.stroke();
+    }
+
+    // Snake
+    game.snake.forEach((segment, i) => {
+      ctx.fillStyle = i === 0 ? '#3daee9' : '#2a8bb8';
+      ctx.fillRect(
+        segment.x * game.tileSize + 1,
+        segment.y * game.tileSize + 1,
+        game.tileSize - 2,
+        game.tileSize - 2
+      );
+    });
+
+    // Food
+    ctx.fillStyle = '#f1c40f';
+    ctx.fillRect(
+      game.food.x * game.tileSize + 2,
+      game.food.y * game.tileSize + 2,
+      game.tileSize - 4,
+      game.tileSize - 4
+    );
+  }
+
   useEffect(() => {
     if (gameState !== 'playing') return;
 
@@ -60,50 +104,6 @@ const SnakeGame = () => {
 
     return () => clearInterval(interval);
   }, [gameState, score, highScore]);
-
-  const draw = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    const game = gameRef.current;
-
-    // Clear
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    // Grid
-    ctx.strokeStyle = '#111';
-    for (let i = 0; i <= game.gridSize; i++) {
-      ctx.beginPath();
-      ctx.moveTo(i * game.tileSize, 0);
-      ctx.lineTo(i * game.tileSize, canvas.height);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(0, i * game.tileSize);
-      ctx.lineTo(canvas.width, i * game.tileSize);
-      ctx.stroke();
-    }
-
-    // Snake
-    game.snake.forEach((segment, i) => {
-      ctx.fillStyle = i === 0 ? '#3daee9' : '#2a8bb8';
-      ctx.fillRect(
-        segment.x * game.tileSize + 1,
-        segment.y * game.tileSize + 1,
-        game.tileSize - 2,
-        game.tileSize - 2
-      );
-    });
-
-    // Food
-    ctx.fillStyle = '#f1c40f';
-    ctx.fillRect(
-      game.food.x * game.tileSize + 2,
-      game.food.y * game.tileSize + 2,
-      game.tileSize - 4,
-      game.tileSize - 4
-    );
-  };
 
   useEffect(() => {
     const handleKeyDown = (e) => {

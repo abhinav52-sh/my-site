@@ -7,49 +7,81 @@ import ContextMenu from './components/ContextMenu';
 import ParticleEffect from './components/ParticleEffect';
 import SnapPreview from './components/SnapPreview';
 import ParticleBackground from './components/ParticleBackground';
+import CommandPalette from './components/CommandPalette';
+import Notifications from './components/Notifications';
 
 import { OS_CONFIG } from './data/config';
 
 import { USER_PROFILE } from './data/userProfile';
+import { fileSystem } from './data/filesystem';
 
 const OSInterface = () => {
   const {
     windows,
-    activeId,
-    restoreApp,
     minimizeApp,
     maximizeApp,
     centerApp,
     openApp,
+    closeApp,
     shutdown,
     isShuttingDown,
     openProperties,
     openSettings,
-    resetIcons
+    resetIcons,
+    cmdPaletteOpen,
+    setCmdPaletteOpen,
+    notify,
   } = useOS();
 
   const [booting, setBooting] = useState(true);
   const [contextMenu, setContextMenu] = useState({ show: false, x: 0, y: 0, options: [] });
   const [confettiTrigger, setConfettiTrigger] = useState(0);
-  const [viewedProjects, setViewedProjects] = useState(new Set());
+  const viewedProjects = useRef(new Set());
 
-  // Check if all projects have been viewed
+  // Confetti on all-projects viewed
   useEffect(() => {
     const projectIds = ['proj_helmet', 'proj_capstone', 'proj_robot', 'proj_dev'];
-    const openProjectIds = windows.filter(w => projectIds.includes(w.id)).map(w => w.id);
-
-    openProjectIds.forEach(id => {
-      if (!viewedProjects.has(id)) {
-        setViewedProjects(prev => new Set([...prev, id]));
-      }
+    windows.forEach(w => {
+      if (projectIds.includes(w.id)) viewedProjects.current.add(w.id);
     });
 
-    // Trigger confetti if all 4 projects viewed
-    if (viewedProjects.size === 4 && !sessionStorage.getItem('confetti_shown')) {
-      setConfettiTrigger(prev => prev + 1);
+    if (viewedProjects.current.size === projectIds.length && !sessionStorage.getItem('confetti_shown')) {
       sessionStorage.setItem('confetti_shown', 'true');
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot achievement, gated by sessionStorage
+      setConfettiTrigger(prev => prev + 1);
+      notify('Achievement unlocked: Explored every project!', '🏆');
     }
-  }, [windows, viewedProjects]);
+  }, [windows, notify]);
+
+  // Konami code easter egg: ↑↑↓↓←→←→BA
+  const konamiProgress = useRef(0);
+  useEffect(() => {
+    const SEQUENCE = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
+    const onKeyDown = (e) => {
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      const p = konamiProgress.current;
+      konamiProgress.current = key === SEQUENCE[p] ? p + 1 : (key === SEQUENCE[0] ? 1 : 0);
+      if (konamiProgress.current === SEQUENCE.length) {
+        konamiProgress.current = 0;
+        setConfettiTrigger(prev => prev + 1);
+        notify('Achievement unlocked: Konami Code! 🎮', '🏆');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [notify]);
+
+  // Ctrl+K — Command Palette
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        setCmdPaletteOpen(o => !o);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [setCmdPaletteOpen]);
 
   // Boot Sequence with Image Preloading
   useEffect(() => {
@@ -98,17 +130,26 @@ const OSInterface = () => {
 
   const searchLaunchApp = useRef(null);
 
-  // Parse URL for Search/Bangs on mount
+  // Parse URL for deep links (?open=) and Search/Bangs (?term=) on mount.
+  // ?theme= and ?layout= are consumed by OSContext state initializers.
   useEffect(() => {
     const path = window.location.pathname;
     const params = new URLSearchParams(window.location.search);
     const term = params.get('term');
+    const openParam = params.get('open');
 
-    if ((path.includes('/search') || path.includes('/q')) && term) {
+    if (openParam && fileSystem[openParam]) {
+      // Explicit app deep link wins over keyword search
+      searchLaunchApp.current = { id: openParam };
+    }
+    else if ((path.includes('/search') || path.includes('/q')) && term) {
       const lowerTerm = term.toLowerCase();
+      // Strip control characters and limit length before passing to terminal input
+      // eslint-disable-next-line no-control-regex -- matching control chars is the point of this sanitizer
+      const safeTerm = term.replace(/[\x00-\x1f\x7f]/g, '').slice(0, 200);
       // Map terms to App IDs
       if (['terminal', 'term', 'cmd', 'command', 'console', 'cli', 'code'].some(k => lowerTerm.includes(k))) {
-        searchLaunchApp.current = { id: 'terminal', params: { initialInput: term } };
+        searchLaunchApp.current = { id: 'terminal', params: { initialInput: safeTerm } };
       } else if (['contact', 'mail', 'email', 'message', 'msg'].some(k => lowerTerm.includes(k))) {
         searchLaunchApp.current = { id: 'contact' };
       } else if (['profile', 'about', 'me', 'home', 'bio', 'intro'].some(k => lowerTerm.includes(k))) {
@@ -118,9 +159,15 @@ const OSInterface = () => {
         searchLaunchApp.current = { id: 'about' };
       }
     }
+
+    // Clean handled params from the address bar so a later refresh reflects
+    // the visitor's own choices, not the shared link's overrides
+    if (['open', 'term', 'theme', 'layout'].some(k => params.has(k))) {
+      window.history.replaceState(null, '', '/');
+    }
   }, []);
 
-  // Auto-open User Profile (or Search Result) after boot
+  // Auto-open User Profile (or deep link / search target) after boot
   useEffect(() => {
     if (!booting && !hasScheduledLaunch.current) {
       hasScheduledLaunch.current = true;
@@ -176,7 +223,6 @@ const OSInterface = () => {
       if (appId) {
         options = [
           { label: 'Open', icon: '🚀', action: () => openApp(appId) },
-          { label: 'Center Window', icon: '⊡', action: () => centerApp(appId) }, // Added Center Window
           { separator: true },
           { label: 'Properties', icon: 'ℹ️', action: () => openProperties(appId) }
         ];
@@ -228,9 +274,22 @@ const OSInterface = () => {
         pointerEvents: booting ? 'all' : 'none',
         transition: 'opacity 0.5s ease-out'
       }}>
-        <div style={{ width: '40px', height: '40px', border: '3px solid rgba(255,255,255,0.1)', borderTop: '3px solid #3daee9', borderRadius: '50%', animation: 'spin 1s linear infinite', marginBottom: '20px' }}></div>
-        <style>{`@keyframes spin { 100% { transform: rotate(360deg); } }`}</style>
-        <div style={{ fontFamily: 'Inter, sans-serif', letterSpacing: '2px' }}>ABHINAV OS v5.0</div>
+        {/* Aurora boot: logo stroke-draw + progress sweep */}
+        <svg width="88" height="88" viewBox="0 0 24 24" fill="none" style={{ marginBottom: '22px' }}>
+          <path d="M12,2 L2,22 H22 Z" stroke="#4cc9f0" strokeWidth="1.1" strokeLinejoin="round"
+            style={{ strokeDasharray: 66, strokeDashoffset: 66, animation: 'logoDraw 1s cubic-bezier(0.4,0,0.2,1) forwards' }} />
+          <path d="M12,6.5 L17.5,17.5 H6.5 Z" stroke="#a78bfa" strokeWidth="1.1" strokeLinejoin="round"
+            style={{ strokeDasharray: 38, strokeDashoffset: 38, animation: 'logoDraw 0.9s cubic-bezier(0.4,0,0.2,1) 0.35s forwards' }} />
+        </svg>
+        <div style={{ fontFamily: 'Inter, sans-serif', letterSpacing: '6px', fontSize: '15px', fontWeight: 700 }}>ABHINAV OS</div>
+        <div style={{ fontFamily: 'Inter, sans-serif', letterSpacing: '2px', fontSize: '11px', color: '#5a6b8c', marginTop: '7px' }}>v6.0 · AURORA</div>
+        <div style={{ width: '180px', height: '2px', background: 'rgba(255,255,255,0.08)', borderRadius: '1px', marginTop: '26px', overflow: 'hidden' }}>
+          <div style={{ height: '100%', borderRadius: '1px', background: 'linear-gradient(90deg, #4cc9f0, #a78bfa)', animation: 'bootFill 1.3s ease-in-out forwards' }} />
+        </div>
+        <style>{`
+          @keyframes logoDraw { to { stroke-dashoffset: 0; } }
+          @keyframes bootFill { from { width: 0%; } to { width: 100%; } }
+        `}</style>
       </div>
 
       {/* Shutdown Screen Overlay */}
@@ -260,7 +319,9 @@ const OSInterface = () => {
           height: '100vh',
           overflow: 'hidden',
           userSelect: 'none',
-          background: `${background} no-repeat center center / cover`,
+          backgroundImage: background,
+          backgroundRepeat: 'no-repeat',
+          backgroundPosition: 'center center',
           backgroundSize: background.includes('url') ? 'cover' : '400% 400%',
           animation: background.includes('linear-gradient') && background.includes('#667eea') ||
             background.includes('#ee7752') ||
@@ -277,6 +338,8 @@ const OSInterface = () => {
         <ParticleEffect type="confetti" trigger={confettiTrigger} />
         <Taskbar />
         {contextMenu.show && <ContextMenu x={contextMenu.x} y={contextMenu.y} options={contextMenu.options} onClose={() => setContextMenu({ ...contextMenu, show: false })} />}
+        {cmdPaletteOpen && <CommandPalette onClose={() => setCmdPaletteOpen(false)} />}
+        <Notifications />
       </div>
     </>
   );

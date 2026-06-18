@@ -18,7 +18,6 @@ const isGtagAvailable = () => {
 export const trackEvent = (eventName, eventParams = {}) => {
   if (isGtagAvailable()) {
     window.gtag('event', eventName, eventParams);
-    console.log('📊 GA Event:', eventName, eventParams);
   }
 };
 

@@ -7,8 +7,8 @@
 export const OS_CONFIG = {
   // Boot sequence timing (in milliseconds)
   boot: {
-    loadingScreenDuration: 600,
-    autoLaunchDelay: 1000,
+    loadingScreenDuration: 1400, // long enough for the logo draw + progress sweep
+    autoLaunchDelay: 700,
     autoMaximizeDelay: 300
   },
 

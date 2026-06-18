@@ -1,116 +1,87 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useOS } from '../context/OSContext';
 import { fileSystem } from '../data/filesystem';
+import { maxIconRows, getLayoutMetrics } from '../utils/layout';
+
+const GRID_W = 100;
+const GRID_H = 110;
+const MARGIN_X = 20;
+const MARGIN_Y = 20;
+
+const gridToPixel = (col, row) => ({
+  x: MARGIN_X + col * GRID_W,
+  y: MARGIN_Y + row * GRID_H,
+});
 
 const Desktop = () => {
-  const { openApp, hiddenApps, desktopIcons, moveIcon } = useOS();
+  const { openApp, hiddenApps, desktopIcons, moveIcon, layoutMode } = useOS();
+  // Reserve exactly what the current layout's chrome occupies (shared metrics)
+  const { menuBar: topOffset, taskbar } = getLayoutMetrics(layoutMode);
+  const bottomReserve = taskbar + 8;
 
-  // Local state for drag operation
   const [draggingId, setDraggingId] = useState(null);
+  const [dragPixel, setDragPixel] = useState({ x: 0, y: 0 });
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
-
-  // This prevents the "Click" event from firing after a "Drag"
   const isDraggingRef = useRef(false);
 
-  const GRID_W = 100; // Grid cell width
-  const GRID_H = 110; // Grid cell height
-  const MARGIN_X = 20; // Left margin
-  const MARGIN_Y = 20; // Top margin
-
-  const handleMouseDown = (e, id, currentX, currentY) => {
-    e.stopPropagation(); // Don't trigger desktop context menu
+  const handleMouseDown = (e, id, col, row) => {
+    e.stopPropagation();
+    const { x, y } = gridToPixel(col, row);
     setDraggingId(id);
-    setDragOffset({
-      x: e.clientX - currentX,
-      y: e.clientY - currentY
-    });
+    setDragPixel({ x, y });
+    setDragOffset({ x: e.clientX - x, y: e.clientY - y });
     isDraggingRef.current = false;
   };
 
   useEffect(() => {
     const handleMouseMove = (e) => {
       if (draggingId) {
-        isDraggingRef.current = true; // We are definitely dragging now
-
-        // Calculate visual position immediately for smoothness
-        const newX = e.clientX - dragOffset.x;
-        const newY = e.clientY - dragOffset.y;
-
-        // Update via a temporary local update or just force update logic?
-        // For best performance, we usually drag a "ghost" or update directly.
-        // Here we'll update the global state directly for simplicity, 
-        // though in large apps you might use local state while dragging.
-        moveIcon(draggingId, newX, newY);
+        isDraggingRef.current = true;
+        setDragPixel({
+          x: e.clientX - dragOffset.x,
+          y: e.clientY - dragOffset.y,
+        });
       }
     };
 
-    const handleMouseUp = (e) => {
+    const handleMouseUp = () => {
       if (draggingId) {
-        // SNAP TO GRID LOGIC WITH COLLISION DETECTION
-        const currentIcon = desktopIcons.find(i => i.id === draggingId);
-        if (currentIcon) {
-          // Calculate column and row index based on margins
-          let col = Math.round((currentIcon.x - MARGIN_X) / GRID_W);
-          let row = Math.round((currentIcon.y - MARGIN_Y) / GRID_H);
+        const { x, y } = dragPixel;
 
-          // Calculate snapped position
-          let snappedX = (col * GRID_W) + MARGIN_X;
-          let snappedY = (row * GRID_H) + MARGIN_Y;
+        let col = Math.round((x - MARGIN_X) / GRID_W);
+        let row = Math.round((y - MARGIN_Y) / GRID_H);
 
-          // Boundary Checks
-          snappedX = Math.max(MARGIN_X, snappedX);
-          snappedY = Math.max(MARGIN_Y, snappedY);
-          if (snappedX > window.innerWidth - GRID_W) snappedX = window.innerWidth - GRID_W;
-          if (snappedY > window.innerHeight - GRID_H - 60) {
-            snappedY = window.innerHeight - GRID_H - 60;
-          }
+        const maxRows = maxIconRows(layoutMode);
+        col = Math.max(0, col);
+        row = Math.max(0, Math.min(maxRows - 1, row));
 
-          // Check if position is occupied by another icon
-          const isOccupied = (x, y, excludeId) => {
-            return desktopIcons.some(icon =>
-              icon.id !== excludeId &&
-              Math.abs(icon.x - x) < 10 &&
-              Math.abs(icon.y - y) < 10
-            );
-          };
+        const isOccupied = (c, r, excludeId) =>
+          desktopIcons.some(icon => icon.id !== excludeId && icon.col === c && icon.row === r);
 
-          // If occupied, find nearest free position
-          if (isOccupied(snappedX, snappedY, draggingId)) {
-            let found = false;
-            let searchRadius = 1;
-
-            // Search in expanding spiral pattern
-            while (!found && searchRadius < 20) {
-              for (let dy = -searchRadius; dy <= searchRadius && !found; dy++) {
-                for (let dx = -searchRadius; dx <= searchRadius && !found; dx++) {
-                  if (Math.abs(dx) === searchRadius || Math.abs(dy) === searchRadius) {
-                    const testX = ((col + dx) * GRID_W) + MARGIN_X;
-                    const testY = ((row + dy) * GRID_H) + MARGIN_Y;
-
-                    // Check boundaries
-                    if (testX >= MARGIN_X &&
-                      testX <= window.innerWidth - GRID_W &&
-                      testY >= MARGIN_Y &&
-                      testY <= window.innerHeight - GRID_H - 60 &&
-                      !isOccupied(testX, testY, draggingId)) {
-                      snappedX = testX;
-                      snappedY = testY;
-                      found = true;
-                    }
+        if (isOccupied(col, row, draggingId)) {
+          let found = false;
+          let radius = 1;
+          while (!found && radius < 20) {
+            for (let dy = -radius; dy <= radius && !found; dy++) {
+              for (let dx = -radius; dx <= radius && !found; dx++) {
+                if (Math.abs(dx) === radius || Math.abs(dy) === radius) {
+                  const tc = col + dx;
+                  const tr = row + dy;
+                  if (tc >= 0 && tr >= 0 && tr < maxRows && !isOccupied(tc, tr, draggingId)) {
+                    col = tc;
+                    row = tr;
+                    found = true;
                   }
                 }
               }
-              searchRadius++;
             }
+            radius++;
           }
-
-          // Commit Snap
-          moveIcon(draggingId, snappedX, snappedY);
         }
 
+        moveIcon(draggingId, col, row);
         setDraggingId(null);
-        // Allow click event to fire if we didn't actually move much
-        setTimeout(() => isDraggingRef.current = false, 100);
+        setTimeout(() => { isDraggingRef.current = false; }, 100);
       }
     };
 
@@ -118,63 +89,61 @@ const Desktop = () => {
       window.addEventListener('mousemove', handleMouseMove);
       window.addEventListener('mouseup', handleMouseUp);
     }
-
     return () => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [draggingId, dragOffset, desktopIcons, moveIcon]);
+  }, [draggingId, dragOffset, dragPixel, desktopIcons, moveIcon]);
 
-  // Handle Click (Open App)
   const handleClick = (id) => {
-    if (!isDraggingRef.current) {
-      openApp(id);
-    }
+    if (!isDraggingRef.current) openApp(id);
   };
 
   return (
-    // Changed from Grid to Relative for absolute positioning
-    <div
-      style={{
-        position: 'relative',
-        width: '100%',
-        height: 'calc(100vh - 50px)',
-        overflow: 'hidden'
-      }}
-    >
+    <div style={{ position: 'relative', width: '100%', height: `calc(100vh - ${bottomReserve}px - ${topOffset}px)`, marginTop: topOffset, overflow: 'hidden' }}>
       {desktopIcons
         .filter(icon => !hiddenApps.includes(icon.id))
-        .map(icon => (
-          <div
-            key={icon.id}
-            className="desktop-icon"
-            onMouseDown={(e) => handleMouseDown(e, icon.id, icon.x, icon.y)}
-            onClick={() => handleClick(icon.id)}
-            data-context="icon"
-            data-id={icon.id}
-            style={{
-              position: 'absolute',
-              top: icon.y,
-              left: icon.x,
-              width: '90px', // Slightly smaller than grid cell for spacing
-              display: 'flex', flexDirection: 'column', alignItems: 'center',
-              cursor: 'pointer', padding: '10px', borderRadius: '8px',
-              transition: draggingId === icon.id ? 'none' : 'top 0.2s cubic-bezier(0.25, 1, 0.5, 1), left 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
-              zIndex: draggingId === icon.id ? 999 : 1, // Bring to front while dragging
-            }}
-            onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.1)'}
-            onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
-          >
-            <img
-              src={fileSystem[icon.id].icon}
-              style={{ width: '48px', height: '48px', marginBottom: '5px', filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.6))', pointerEvents: 'none' }}
-              alt="icon"
-            />
-            <span style={{ fontSize: '13px', textShadow: '0 2px 4px rgba(0,0,0,0.9)', textAlign: 'center', color: 'white', lineHeight: '1.2', pointerEvents: 'none' }}>
-              {fileSystem[icon.id].title}
-            </span>
-          </div>
-        ))}
+        .map(icon => {
+          const pos = (icon.id === draggingId)
+            ? dragPixel
+            : gridToPixel(icon.col, icon.row);
+
+          return (
+            <div
+              key={icon.id}
+              className="desktop-icon"
+              onMouseDown={(e) => handleMouseDown(e, icon.id, icon.col, icon.row)}
+              onClick={() => handleClick(icon.id)}
+              data-context="icon"
+              data-id={icon.id}
+              style={{
+                position: 'absolute',
+                top: pos.y,
+                left: pos.x,
+                width: '90px',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                cursor: 'pointer',
+                padding: '10px',
+                borderRadius: '8px',
+                transition: draggingId === icon.id ? 'none' : 'top 0.2s cubic-bezier(0.25, 1, 0.5, 1), left 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
+                zIndex: draggingId === icon.id ? 999 : 1,
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.1)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+            >
+              <img
+                src={fileSystem[icon.id].icon}
+                style={{ width: '48px', height: '48px', marginBottom: '5px', filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.6))', pointerEvents: 'none' }}
+                alt="icon"
+              />
+              <span style={{ fontSize: '13px', textShadow: '0 2px 4px rgba(0,0,0,0.9)', textAlign: 'center', color: 'white', lineHeight: '1.2', pointerEvents: 'none' }}>
+                {fileSystem[icon.id].title}
+              </span>
+            </div>
+          );
+        })}
     </div>
   );
 };

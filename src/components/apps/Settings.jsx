@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useOS } from '../../context/OSContext';
+import { THEMES, THEME_ORDER } from '../../data/themes';
 
 const Settings = ({ initialTab = 'personalization' }) => {
-  const { background, setBackground, resetIcons, taskbarConfig, updateTaskbarConfig, themeConfig, updateThemeConfig, resetThemeConfig, soundEnabled, toggleSound, osTheme, updateOSTheme, particlesEnabled, toggleParticles } = useOS();
+  const { background, setBackground, resetIcons, taskbarConfig, updateTaskbarConfig, themeConfig, updateThemeConfig, resetThemeConfig, soundEnabled, toggleSound, osTheme, updateOSTheme, particlesEnabled, toggleParticles, layoutMode, updateLayoutMode } = useOS();
   const [activeTab, setActiveTab] = useState(initialTab);
 
   const gradients = [
@@ -13,11 +14,11 @@ const Settings = ({ initialTab = 'personalization' }) => {
     { name: 'Nebula', value: 'linear-gradient(135deg, #c33764 0%, #1d2671 100%)' },
   ];
 
+  // Original wallpapers — regenerate with scripts/generate-wallpapers.py
   const wallpapers = [
-    { name: 'Default', value: 'url(/wallpaper.png)' },
-    { name: 'Mountains', value: 'url(https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?q=80&w=2000&auto=format&fit=crop)' },
-    { name: 'Abstract', value: 'url(https://images.unsplash.com/photo-1550684848-fac1c5b4e853?q=80&w=2000&auto=format&fit=crop)' },
-    { name: 'Cyberpunk', value: 'url(https://images.unsplash.com/photo-1535868463750-c78d9543614f?q=80&w=2000&auto=format&fit=crop)' },
+    { name: 'Aurora Peak', value: 'url(/wallpaper.png)' },
+    { name: 'Synth Horizon', value: 'url(/wallpapers/synth-horizon.png)' },
+    { name: 'Deep Field', value: 'url(/wallpapers/deep-field.png)' },
   ];
 
   const animatedBackgrounds = [
@@ -48,6 +49,7 @@ const Settings = ({ initialTab = 'personalization' }) => {
       {/* Sidebar */}
       <div style={{ width: '180px', background: 'var(--os-theme-card-bg, rgba(0,0,0,0.2))', padding: '20px 10px', borderRight: '1px solid rgba(255,255,255,0.05)', transition: 'background 0.5s ease' }}>
         <div style={{ marginBottom: '20px', paddingLeft: '10px', fontSize: '18px', fontWeight: 'bold' }}>Settings</div>
+        <SidebarItem label="Layout" active={activeTab === 'layout'} onClick={() => setActiveTab('layout')} icon="🖥️" />
         <SidebarItem label="Personalization" active={activeTab === 'personalization'} onClick={() => setActiveTab('personalization')} icon="🎨" />
         <SidebarItem label="Appearance" active={activeTab === 'appearance'} onClick={() => setActiveTab('appearance')} icon="✨" />
         <SidebarItem label="Taskbar" active={activeTab === 'taskbar'} onClick={() => setActiveTab('taskbar')} icon="📌" />
@@ -57,6 +59,73 @@ const Settings = ({ initialTab = 'personalization' }) => {
 
       {/* Content */}
       <div style={{ flexGrow: 1, padding: '30px', overflowY: 'auto' }}>
+        {activeTab === 'layout' && (
+          <div>
+            <h2 style={{ marginBottom: '8px' }}>Layout Mode</h2>
+            <p style={{ color: '#888', fontSize: '13px', marginBottom: '24px' }}>Changes take effect immediately. Reload windows if they appear off-screen.</p>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '16px' }}>
+              {[
+                {
+                  id: 'default',
+                  name: 'AbhinavOS',
+                  desc: 'Bottom-left dock with title bar',
+                  preview: (
+                    <div style={{ width: '100%', height: '90px', background: '#0a0f1e', borderRadius: '6px', position: 'relative', overflow: 'hidden' }}>
+                      <div style={{ position: 'absolute', bottom: '4px', left: '4px', right: '4px', height: '14px', background: 'rgba(255,255,255,0.1)', borderRadius: '4px' }} />
+                      <div style={{ position: 'absolute', top: '12px', left: '8px', width: '30px', height: '40px', background: 'rgba(255,255,255,0.08)', borderRadius: '3px', border: '1px solid rgba(255,255,255,0.15)' }} />
+                    </div>
+                  )
+                },
+                {
+                  id: 'win11',
+                  name: 'Windows 11',
+                  desc: 'Centered floating taskbar',
+                  preview: (
+                    <div style={{ width: '100%', height: '90px', background: '#0a1628', borderRadius: '6px', position: 'relative', overflow: 'hidden' }}>
+                      <div style={{ position: 'absolute', bottom: '4px', left: '50%', transform: 'translateX(-50%)', width: '60%', height: '14px', background: 'rgba(255,255,255,0.12)', borderRadius: '8px' }} />
+                      <div style={{ position: 'absolute', top: '12px', left: '50%', transform: 'translateX(-50%)', width: '40px', height: '40px', background: 'rgba(255,255,255,0.08)', borderRadius: '3px', border: '1px solid rgba(255,255,255,0.15)' }} />
+                    </div>
+                  )
+                },
+                {
+                  id: 'macos',
+                  name: 'macOS Style',
+                  desc: 'Top menu bar + centered floating dock',
+                  preview: (
+                    <div style={{ width: '100%', height: '90px', background: '#111', borderRadius: '6px', position: 'relative', overflow: 'hidden' }}>
+                      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '12px', background: 'rgba(0,0,0,0.7)' }} />
+                      <div style={{ position: 'absolute', bottom: '4px', left: '50%', transform: 'translateX(-50%)', width: '50%', height: '14px', background: 'rgba(255,255,255,0.15)', borderRadius: '8px' }} />
+                      <div style={{ position: 'absolute', top: '18px', left: '50%', transform: 'translateX(-50%)', width: '36px', height: '36px', background: 'rgba(255,255,255,0.08)', borderRadius: '3px', border: '1px solid rgba(255,255,255,0.15)' }} />
+                    </div>
+                  )
+                }
+              ].map(layout => {
+                const isActive = layoutMode === layout.id;
+                return (
+                  <div key={layout.id} onClick={() => updateLayoutMode(layout.id)}
+                    style={{
+                      borderRadius: '12px', overflow: 'hidden', cursor: 'pointer',
+                      border: isActive ? '2px solid var(--os-theme-accent, #3daee9)' : '2px solid rgba(255,255,255,0.08)',
+                      background: 'rgba(255,255,255,0.03)',
+                      boxShadow: isActive ? '0 0 20px color-mix(in srgb, var(--os-theme-accent, #3daee9) 30%, transparent)' : 'none',
+                      transition: 'all 0.2s'
+                    }}
+                  >
+                    <div style={{ padding: '12px' }}>{layout.preview}</div>
+                    <div style={{ padding: '10px 14px 14px' }}>
+                      <div style={{ fontWeight: 700, fontSize: '14px', color: isActive ? 'var(--os-theme-accent, #3daee9)' : 'var(--os-theme-text, #fff)', marginBottom: '4px' }}>
+                        {isActive && '✓ '}{layout.name}
+                      </div>
+                      <div style={{ fontSize: '12px', color: '#888' }}>{layout.desc}</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {activeTab === 'personalization' && (
           <div>
             <h2 style={{ marginBottom: '20px' }}>Personalization</h2>
@@ -71,7 +140,7 @@ const Settings = ({ initialTab = 'personalization' }) => {
                     style={{
                       height: '80px', borderRadius: '8px', cursor: 'pointer',
                       background: g.value,
-                      border: background === g.value ? '2px solid #3daee9' : '2px solid transparent',
+                      border: background === g.value ? '2px solid var(--os-theme-accent, #3daee9)' : '2px solid transparent',
                       boxShadow: '0 4px 6px rgba(0,0,0,0.3)'
                     }}
                     title={g.name}
@@ -90,7 +159,7 @@ const Settings = ({ initialTab = 'personalization' }) => {
                     style={{
                       height: '80px', borderRadius: '8px', cursor: 'pointer',
                       backgroundImage: w.value, backgroundSize: 'cover', backgroundPosition: 'center',
-                      border: background === w.value ? '2px solid #3daee9' : '2px solid transparent',
+                      border: background === w.value ? '2px solid var(--os-theme-accent, #3daee9)' : '2px solid transparent',
                       boxShadow: '0 4px 6px rgba(0,0,0,0.3)'
                     }}
                     title={w.name}
@@ -110,10 +179,10 @@ const Settings = ({ initialTab = 'personalization' }) => {
                       height: '80px',
                       borderRadius: '8px',
                       cursor: 'pointer',
-                      background: bg.value,
+                      backgroundImage: bg.value,
                       backgroundSize: '400% 400%',
                       animation: bg.animated ? 'gradientShift 15s ease infinite' : 'none',
-                      border: background === bg.value ? '2px solid #3daee9' : '2px solid transparent',
+                      border: background === bg.value ? '2px solid var(--os-theme-accent, #3daee9)' : '2px solid transparent',
                       boxShadow: '0 4px 6px rgba(0,0,0,0.3)'
                     }}
                     title={bg.name}
@@ -141,51 +210,46 @@ const Settings = ({ initialTab = 'personalization' }) => {
               <p style={{ fontSize: '13px', color: '#888', marginBottom: '15px' }}>
                 Choose a theme that affects the entire OS including User Profile, apps, and UI elements
               </p>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '15px' }}>
-                {[
-                  { key: 'default', name: 'Default', accent: '#3daee9', bg: '#0a0a0a' },
-                  { key: 'cyberpunk', name: 'Cyberpunk', accent: '#ff006e', bg: '#0d0221' },
-                  { key: 'terminal', name: 'Terminal', accent: '#00ff00', bg: '#000000' },
-                  { key: 'sunset', name: 'Sunset', accent: '#ff6b6b', bg: '#1a1a2e' }
-                ].map(theme => (
-                  <div
-                    key={theme.key}
-                    onClick={() => updateOSTheme(theme.key)}
-                    style={{
-                      height: '100px',
-                      borderRadius: '8px',
-                      cursor: 'pointer',
-                      background: `linear-gradient(135deg, ${theme.bg}, ${theme.accent}40)`,
-                      border: osTheme === theme.key ? `3px solid ${theme.accent}` : '2px solid rgba(255,255,255,0.1)',
-                      boxShadow: osTheme === theme.key ? `0 0 20px ${theme.accent}50` : '0 4px 6px rgba(0,0,0,0.3)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px',
-                      transition: 'all 0.2s',
-                      position: 'relative'
-                    }}
-                    title={theme.name}
-                  >
-                    <div style={{
-                      width: '30px',
-                      height: '30px',
-                      borderRadius: '50%',
-                      background: theme.accent,
-                      boxShadow: `0 0 15px ${theme.accent}80`
-                    }} />
-                    <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#fff' }}>{theme.name}</div>
-                    {osTheme === theme.key && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: '12px' }}>
+                {THEME_ORDER.map(key => {
+                  const theme = THEMES[key];
+                  const isActive = osTheme === key;
+                  return (
+                    <div
+                      key={key}
+                      onClick={() => updateOSTheme(key)}
+                      style={{
+                        height: '90px',
+                        borderRadius: '10px',
+                        cursor: 'pointer',
+                        background: theme.bgGradient || `linear-gradient(135deg, ${theme.bg}, ${theme.accent}40)`,
+                        border: isActive ? `2px solid ${theme.accent}` : `1px solid ${theme.cardBorder || 'rgba(255,255,255,0.1)'}`,
+                        boxShadow: isActive ? `0 0 18px ${theme.glow || theme.accent + '50'}` : '0 4px 6px rgba(0,0,0,0.3)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '6px',
+                        transition: 'all 0.2s',
+                        position: 'relative',
+                        overflow: 'hidden'
+                      }}
+                      title={theme.name}
+                    >
                       <div style={{
-                        position: 'absolute',
-                        top: '8px',
-                        right: '8px',
-                        fontSize: '16px'
-                      }}>✓</div>
-                    )}
-                  </div>
-                ))}
+                        width: '28px',
+                        height: '28px',
+                        borderRadius: '50%',
+                        background: theme.accent,
+                        boxShadow: `0 0 12px ${theme.glow || theme.accent + '80'}`
+                      }} />
+                      <div style={{ fontSize: '11px', fontWeight: 'bold', color: theme.text || '#fff', textAlign: 'center', padding: '0 6px', textShadow: '0 1px 3px rgba(0,0,0,0.5)' }}>{theme.name}</div>
+                      {isActive && (
+                        <div style={{ position: 'absolute', top: '6px', right: '8px', fontSize: '14px', color: theme.accent }}>✓</div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -203,8 +267,8 @@ const Settings = ({ initialTab = 'personalization' }) => {
                 <button
                   onClick={() => updateThemeConfig('accentColor', '#3daee9')}
                   style={{
-                    padding: '8px 16px', background: '#444', color: '#fff',
-                    border: 'none', borderRadius: '6px', cursor: 'pointer',
+                    padding: '8px 16px', background: 'rgba(255,255,255,0.1)', color: '#fff',
+                    border: '1px solid rgba(255,255,255,0.15)', borderRadius: '6px', cursor: 'pointer',
                     fontSize: '13px', marginLeft: 'auto'
                   }}
                 >Reset to Default</button>
@@ -284,7 +348,7 @@ const Settings = ({ initialTab = 'personalization' }) => {
                 fontSize: '14px', fontWeight: 'bold'
               }}
             >
-              Reset All Settings to Default
+              Reset Appearance to Default
             </button>
           </div>
         )}
@@ -351,8 +415,8 @@ const Settings = ({ initialTab = 'personalization' }) => {
             <h2 style={{ marginBottom: '20px' }}>About</h2>
             <div style={{ background: 'rgba(255,255,255,0.05)', padding: '20px', borderRadius: '8px' }}>
               <div style={{ fontSize: '24px', fontWeight: 'bold', marginBottom: '10px' }}>AbhinavOS</div>
-              <div style={{ color: '#aaa', marginBottom: '20px' }}>Version 5.0.1</div>
-              <p>A React-based desktop environment simulation showcasing web development skills.</p>
+              <div style={{ color: '#aaa', marginBottom: '20px' }}>Version 6.0 · "Aurora"</div>
+              <p>A React-based desktop environment simulation showcasing web development skills. The Aurora release ships an original icon set, hand-made wallpapers, and a fully offline-capable PWA.</p>
               <p style={{ marginTop: '20px', color: '#666' }}>© 2025 Abhinav Sharma</p>
             </div>
           </div>
@@ -382,7 +446,7 @@ const ToggleSetting = ({ label, description, checked, onChange }) => (
         width: '48px',
         height: '24px',
         borderRadius: '12px',
-        background: checked ? '#3daee9' : '#444',
+        background: checked ? 'var(--os-theme-accent, #3daee9)' : '#444',
         position: 'relative',
         cursor: 'pointer',
         transition: 'background 0.2s'
@@ -408,7 +472,7 @@ const SidebarItem = ({ label, active, onClick, icon }) => (
     onClick={onClick}
     style={{
       padding: '10px 15px', borderRadius: '6px', cursor: 'pointer', marginBottom: '5px',
-      background: active ? 'var(--os-theme-accent, #3daee9)33' : 'transparent',
+      background: active ? 'color-mix(in srgb, var(--os-theme-accent, #3daee9) 20%, transparent)' : 'transparent',
       color: active ? 'var(--os-theme-accent, #3daee9)' : '#ccc', display: 'flex', gap: '10px', alignItems: 'center',
       transition: 'all 0.2s'
     }}

@@ -1,4 +1,48 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+
+const WIN_LINES = [
+  [0, 1, 2], [3, 4, 5], [6, 7, 8], // rows
+  [0, 3, 6], [1, 4, 7], [2, 5, 8], // columns
+  [0, 4, 8], [2, 4, 6]             // diagonals
+];
+
+const checkWinner = (squares) => {
+  for (let i = 0; i < WIN_LINES.length; i++) {
+    const [a, b, c] = WIN_LINES[i];
+    if (squares[a] && squares[a] === squares[b] && squares[a] === squares[c]) {
+      return { winner: squares[a], line: WIN_LINES[i] };
+    }
+  }
+  return null;
+};
+
+// AI strategy: win > block > center > random corner > random cell
+const pickAIMove = (currentBoard) => {
+  const emptyIndices = currentBoard
+    .map((cell, idx) => cell === null ? idx : null)
+    .filter(idx => idx !== null);
+
+  if (emptyIndices.length === 0) return null;
+
+  for (let idx of emptyIndices) {
+    const testBoard = [...currentBoard];
+    testBoard[idx] = 'O';
+    if (checkWinner(testBoard)?.winner === 'O') return idx;
+  }
+
+  for (let idx of emptyIndices) {
+    const testBoard = [...currentBoard];
+    testBoard[idx] = 'X';
+    if (checkWinner(testBoard)?.winner === 'X') return idx;
+  }
+
+  if (emptyIndices.includes(4)) return 4;
+
+  const corners = [0, 2, 6, 8].filter(idx => emptyIndices.includes(idx));
+  if (corners.length > 0) return corners[Math.floor(Math.random() * corners.length)];
+
+  return emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
+};
 
 const TicTacToe = () => {
   const [board, setBoard] = useState(Array(9).fill(null));
@@ -6,25 +50,11 @@ const TicTacToe = () => {
   const [winner, setWinner] = useState(null);
   const [winningLine, setWinningLine] = useState([]);
   const [scores, setScores] = useState(() => {
-    const saved = localStorage.getItem('tictactoeScores');
-    return saved ? JSON.parse(saved) : { X: 0, O: 0, draws: 0 };
+    try {
+      const saved = localStorage.getItem('tictactoeScores');
+      return saved ? JSON.parse(saved) : { X: 0, O: 0, draws: 0 };
+    } catch { return { X: 0, O: 0, draws: 0 }; }
   });
-
-  const checkWinner = (squares) => {
-    const lines = [
-      [0, 1, 2], [3, 4, 5], [6, 7, 8], // rows
-      [0, 3, 6], [1, 4, 7], [2, 5, 8], // columns
-      [0, 4, 8], [2, 4, 6]             // diagonals
-    ];
-
-    for (let i = 0; i < lines.length; i++) {
-      const [a, b, c] = lines[i];
-      if (squares[a] && squares[a] === squares[b] && squares[a] === squares[c]) {
-        return { winner: squares[a], line: lines[i] };
-      }
-    }
-    return null;
-  };
 
   const handleClick = (index) => {
     if (board[index] || winner || !isXNext) return; // Player can only play when it's X's turn
@@ -54,47 +84,8 @@ const TicTacToe = () => {
   };
 
   const makeAIMove = (currentBoard) => {
-    const emptyIndices = currentBoard
-      .map((cell, idx) => cell === null ? idx : null)
-      .filter(idx => idx !== null);
-
-    if (emptyIndices.length === 0) return;
-
-    // Try to win
-    for (let idx of emptyIndices) {
-      const testBoard = [...currentBoard];
-      testBoard[idx] = 'O';
-      if (checkWinner(testBoard)?.winner === 'O') {
-        makeMove(idx, currentBoard);
-        return;
-      }
-    }
-
-    // Block player from winning
-    for (let idx of emptyIndices) {
-      const testBoard = [...currentBoard];
-      testBoard[idx] = 'X';
-      if (checkWinner(testBoard)?.winner === 'X') {
-        makeMove(idx, currentBoard);
-        return;
-      }
-    }
-
-    // Take center if available
-    if (emptyIndices.includes(4)) {
-      makeMove(4, currentBoard);
-      return;
-    }
-
-    // Take corner
-    const corners = [0, 2, 6, 8].filter(idx => emptyIndices.includes(idx));
-    if (corners.length > 0) {
-      makeMove(corners[Math.floor(Math.random() * corners.length)], currentBoard);
-      return;
-    }
-
-    // Take any available space
-    makeMove(emptyIndices[Math.floor(Math.random() * emptyIndices.length)], currentBoard);
+    const idx = pickAIMove(currentBoard);
+    if (idx !== null) makeMove(idx, currentBoard);
   };
 
   const makeMove = (index, currentBoard) => {

@@ -1,44 +1,10 @@
 import React from 'react';
-
-const ProjectLayout = ({ img, title, date, desc, stack, link }) => (
-  <>
-    <img src={img} className="hero-img" alt={title} />
-    <div className="content-pad">
-      <h2>{title}</h2>
-      <p style={{ color: '#aaa', fontSize: '12px' }}>{date}</p>
-      <p>{desc}</p>
-      <p><strong>Stack:</strong></p>
-      <ul>
-        {stack.map((s, i) => <li key={i}>{s}</li>)}
-      </ul>
-      {link && (
-        <a
-          href={link}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{
-            display: 'inline-block',
-            marginTop: '15px',
-            padding: '8px 16px',
-            background: 'var(--os-theme-accent, #3daee9)',
-            color: '#fff',
-            textDecoration: 'none',
-            borderRadius: '6px',
-            fontSize: '13px',
-            fontWeight: 600
-          }}
-        >
-          View Project
-        </a>
-      )}
-    </div>
-  </>
-);
+import { HelmetApp, APTApp, CapstoneApp, RobotApp, DevDeakinApp } from '../components/ProjectPages';
 
 export const fileSystem = {
   about: {
     title: "User Profile",
-    icon: "https://cdn-icons-png.flaticon.com/512/3135/3135715.png",
+    icon: "/icons/user.svg",
     width: 450,
     height: 600,
     type: "profile",
@@ -50,9 +16,9 @@ export const fileSystem = {
 
   contact: {
     title: "Contact Me",
-    icon: "https://img.icons8.com/fluency/96/mail.png",
-    width: 400,
-    height: 500,
+    icon: "/icons/mail.svg",
+    width: 440,
+    height: 600,
     type: "contact",
     category: "system",
     desktop: true,
@@ -62,7 +28,7 @@ export const fileSystem = {
 
   skills: {
     title: "System Monitor",
-    icon: "https://img.icons8.com/fluency/96/performance-macbook.png",
+    icon: "/icons/monitor.svg",
     width: 600,
     height: 450,
     type: "monitor",
@@ -74,7 +40,7 @@ export const fileSystem = {
 
   projects: {
     title: "File Manager",
-    icon: "https://img.icons8.com/fluency/96/folder-invoices.png",
+    icon: "/icons/folder.svg",
     width: 700,
     height: 450,
     type: "explorer",
@@ -86,7 +52,7 @@ export const fileSystem = {
 
   terminal: {
     title: "Terminal",
-    icon: "https://img.icons8.com/fluency/96/console.png",
+    icon: "/icons/terminal.svg",
     width: 600,
     height: 350,
     type: "terminal",
@@ -98,7 +64,7 @@ export const fileSystem = {
 
   properties: {
     title: "Properties",
-    icon: "https://cdn-icons-png.flaticon.com/512/3767/3767084.png",
+    icon: "/icons/info.svg",
     width: 350,
     height: 450,
     type: "properties",
@@ -110,7 +76,7 @@ export const fileSystem = {
 
   notepad: {
     title: "Notepad",
-    icon: "https://img.icons8.com/fluency/96/notepad.png",
+    icon: "/icons/notepad.svg",
     width: 600,
     height: 450,
     type: "notepad",
@@ -122,7 +88,7 @@ export const fileSystem = {
 
   settings: {
     title: "Settings",
-    icon: "https://img.icons8.com/fluency/96/settings.png",
+    icon: "/icons/settings.svg",
     width: 700,
     height: 500,
     type: "settings",
@@ -135,7 +101,7 @@ export const fileSystem = {
   // --- Games ---
   game_snake: {
     title: "Snake",
-    icon: "https://cdn-icons-png.flaticon.com/512/528/528076.png",
+    icon: "/icons/snake.svg",
     width: 600,
     height: 500,
     type: "game_snake",
@@ -146,7 +112,7 @@ export const fileSystem = {
   },
   game_2048: {
     title: "2048",
-    icon: "https://cdn-icons-png.flaticon.com/512/3064/3064155.png",
+    icon: "/icons/g2048.svg",
     width: 500,
     height: 600,
     type: "game_2048",
@@ -157,7 +123,7 @@ export const fileSystem = {
   },
   game_tictactoe: {
     title: "Tic Tac Toe",
-    icon: "https://cdn-icons-png.flaticon.com/512/393/393060.png",
+    icon: "/icons/tictactoe.svg",
     width: 400,
     height: 500,
     type: "game_tictactoe",
@@ -168,7 +134,7 @@ export const fileSystem = {
   },
   game_maze: {
     title: "Maze Runner",
-    icon: "https://cdn-icons-png.flaticon.com/512/2541/2541991.png",
+    icon: "/icons/maze.svg",
     width: 600,
     height: 500,
     type: "game_maze",
@@ -179,7 +145,7 @@ export const fileSystem = {
   },
   game_tetris: {
     title: "Tetris",
-    icon: "https://cdn-icons-png.flaticon.com/512/566/566312.png",
+    icon: "/icons/tetris.svg",
     width: 500,
     height: 650,
     type: "game_tetris",
@@ -192,100 +158,59 @@ export const fileSystem = {
   // --- Projects ---
   proj_helmet: {
     title: "Smart Helmet",
-    icon: "https://cdn-icons-png.flaticon.com/512/1087/1087815.png",
-    width: 450,
-    height: 500,
+    icon: "/icons/helmet.svg",
+    width: 540,
+    height: 620,
     category: "projects",
     desktop: false,
     startMenu: true,
     pinned: false,
-    content: (
-      <ProjectLayout
-        img="https://images.unsplash.com/photo-1558346490-a72e53ae2d4f?q=80&w=1000&auto=format&fit=crop"
-        title="Smart LoRaWAN Helmet"
-        date="Aug 2024 - Sep 2024"
-        desc="Built an IoT-based helmet to monitor biometrics and environmental hazards for coal mine workers."
-        stack={["LoRaWAN communication", "Full-stack admin portal", "Arduino & Raspberry Pi"]}
-        link="https://www.instructables.com/LoRaWAN-Based-Smart-Helmet-for-Coal-Mine-Workers/"
-      />
-    )
+    content: <HelmetApp />
   },
 
   proj_apt: {
     title: "APT Detection Research",
-    icon: "https://cdn-icons-png.flaticon.com/512/3067/3067451.png",
-    width: 600,
-    height: 600,
-    category: "research", // Special category
+    icon: "/icons/shield.svg",
+    width: 620,
+    height: 650,
+    category: "research",
     desktop: false,
     startMenu: true,
     pinned: true,
-    content: (
-      <ProjectLayout
-        img="https://images.unsplash.com/photo-1550751827-4bd374c3f58b?q=80&w=1000&auto=format&fit=crop"
-        title="Unified APT Detection"
-        date="In Progress (Honours Thesis)"
-        desc="Developing a multi-branch Deep Learning framework to detect Advanced Persistent Threats (APTs) by fusing heterogenous data. Implementing Federated Learning with Flower framework."
-        stack={["Federated Learning", "Python & TensorFlow", "Cybersecurity", "Deep Learning"]}
-      />
-    )
+    content: <APTApp />
   },
 
   proj_capstone: {
     title: "DiscountMate",
-    icon: "https://cdn-icons-png.flaticon.com/512/1087/1087815.png",
-    width: 450,
-    height: 500,
+    icon: "/icons/chart.svg",
+    width: 600,
+    height: 660,
     category: "projects",
     desktop: false,
     startMenu: true,
     pinned: false,
-    content: (
-      <ProjectLayout
-        img="https://images.unsplash.com/photo-1460925895917-afdab827c52f?q=80&w=1000&auto=format&fit=crop"
-        title="Web Dev Team Lead"
-        date="Capstone Project"
-        desc="Led a 5-member development team delivering key frontend features."
-        stack={["Delivered product dashboard", "Improved efficiency by 25%", "Mentored 3 junior devs"]}
-      />
-    )
+    content: <CapstoneApp />
   },
   proj_robot: {
     title: "Patrolling Robot",
-    icon: "https://cdn-icons-png.flaticon.com/512/1087/1087815.png",
-    width: 450,
-    height: 500,
+    icon: "/icons/robot.svg",
+    width: 480,
+    height: 580,
     category: "projects",
     desktop: false,
     startMenu: true,
     pinned: false,
-    content: (
-      <ProjectLayout
-        img="https://images.unsplash.com/photo-1485827404703-89b55fcc595e?q=80&w=1000&auto=format&fit=crop"
-        title="Autonomous Robot"
-        date="May 2023 - Jun 2023"
-        desc="Designed for sensitive areas with automatic path following."
-        stack={["Land mine detection", "Live video feed", "C++ Embedded"]}
-      />
-    )
+    content: <RobotApp />
   },
   proj_dev: {
     title: "DevDeakin",
-    icon: "https://cdn-icons-png.flaticon.com/512/1087/1087815.png",
-    width: 450,
-    height: 500,
+    icon: "/icons/code.svg",
+    width: 480,
+    height: 580,
     category: "projects",
     desktop: false,
     startMenu: true,
     pinned: false,
-    content: (
-      <ProjectLayout
-        img="https://images.unsplash.com/photo-1498050108023-c5249f4df085?q=80&w=1000&auto=format&fit=crop"
-        title="University Platform"
-        date="Web Application"
-        desc="Full-stack website for university news and authorization."
-        stack={["ReactJS Frontend", "Firebase Backend", "Stripe Integration"]}
-      />
-    )
+    content: <DevDeakinApp />
   }
 };

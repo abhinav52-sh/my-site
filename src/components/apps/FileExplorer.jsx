@@ -10,14 +10,14 @@ const FileExplorer = () => {
   const [currentPath, setCurrentPath] = useState('projects');
   const [contextMenu, setContextMenu] = useState({ show: false, x: 0, y: 0, itemId: null });
 
-  // Helper to get items by category
+  // Each app carries its own Aurora icon in the registry
   const getItemsByCategory = (category) => {
     return Object.keys(fileSystem)
       .filter(key => fileSystem[key].category === category)
       .map(key => ({
         id: key,
         label: fileSystem[key].title,
-        icon: category === 'games' ? 'game' : (category === 'research' ? 'research' : 'app'),
+        icon: fileSystem[key].icon,
         action: () => openApp(key)
       }));
   };
@@ -28,26 +28,16 @@ const FileExplorer = () => {
     games: getItemsByCategory('games'),
     docs: [
       {
-        id: 'resume', label: 'Resume.pdf', icon: 'pdf', action: () => {
+        id: 'resume', label: 'Resume.pdf', icon: '/icons/pdf.svg', action: () => {
           const link = document.createElement('a');
           link.href = '/resume.pdf';
           link.download = 'Abhinav_Sharma_Resume.pdf';
           link.click();
         }
       },
-      { id: 'about', label: 'About Me', icon: 'app', action: () => openApp('about') },
-      { id: 'contact', label: 'Contact Info', icon: 'app', action: () => openApp('contact') },
+      { id: 'about', label: 'About Me', icon: '/icons/user.svg', action: () => openApp('about') },
+      { id: 'contact', label: 'Contact Info', icon: '/icons/mail.svg', action: () => openApp('contact') },
     ]
-  };
-
-  const getIcon = (type) => {
-    if (type === 'folder') return 'https://cdn-icons-png.flaticon.com/512/3767/3767084.png';
-    if (type === 'app') return 'https://cdn-icons-png.flaticon.com/512/1087/1087815.png';
-    if (type === 'game') return 'https://cdn-icons-png.flaticon.com/512/808/808439.png'; // Game Controller Icon
-    if (type === 'research') return 'https://cdn-icons-png.flaticon.com/512/3067/3067451.png'; // Microscope/Research Icon
-    if (type === 'pdf') return 'https://cdn-icons-png.flaticon.com/512/337/337946.png';
-    if (type === 'txt') return 'https://cdn-icons-png.flaticon.com/512/2921/2921222.png';
-    return '';
   };
 
   const handleContextMenu = (e, itemId) => {
@@ -98,7 +88,7 @@ const FileExplorer = () => {
               onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.1)'}
               onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
             >
-              <img src={getIcon(item.icon)} width="42" style={{ marginBottom: '8px' }} alt="icon" />
+              <img src={item.icon} width="42" style={{ marginBottom: '8px' }} alt="icon" />
               <span style={{ fontSize: '12px', color: '#ccc', wordBreak: 'break-word' }}>{item.label}</span>
             </div>
           ))}
@@ -151,7 +141,7 @@ const SidebarItem = ({ label, active, onClick, icon, isMobile }) => (
     title={label}
     style={{
       padding: '8px 10px', borderRadius: '4px', cursor: 'pointer',
-      background: active ? 'var(--os-theme-accent, #3daee9)33' : 'transparent',
+      background: active ? 'color-mix(in srgb, var(--os-theme-accent, #3daee9) 20%, transparent)' : 'transparent',
       color: active ? 'var(--os-theme-accent, #3daee9)' : '#ccc', display: 'flex', gap: '10px',
       justifyContent: isMobile ? 'center' : 'flex-start',
       transition: 'all 0.2s'

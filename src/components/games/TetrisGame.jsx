@@ -162,6 +162,7 @@ const TetrisGame = () => {
     const speed = Math.max(100, 1000 - (level * 100));
     gameLoopRef.current = setInterval(drop, speed);
     return () => clearInterval(gameLoopRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- drop is recreated each render; the listed deps already restart the loop with a fresh closure
   }, [pos, gameOver, paused, level, currentPiece]); // Dependencies crucial for closure
 
   // Controls
@@ -169,16 +170,17 @@ const TetrisGame = () => {
     const handleKeyDown = (e) => {
       if (gameOver) return;
       switch (e.key) {
-        case 'ArrowLeft': move({ x: -1, y: 0 }); break;
-        case 'ArrowRight': move({ x: 1, y: 0 }); break;
-        case 'ArrowDown': drop(); break;
-        case 'ArrowUp': rotate(); break;
+        case 'ArrowLeft': e.preventDefault(); move({ x: -1, y: 0 }); break;
+        case 'ArrowRight': e.preventDefault(); move({ x: 1, y: 0 }); break;
+        case 'ArrowDown': e.preventDefault(); drop(); break;
+        case 'ArrowUp': e.preventDefault(); rotate(); break;
         case 'p': setPaused(prev => !prev); break;
         default: break;
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- move/drop/rotate are recreated each render; the listed deps already re-bind with a fresh closure
   }, [pos, currentPiece, board, gameOver, paused]);
 
   // Render Helpers

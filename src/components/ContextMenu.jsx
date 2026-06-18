@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 const ContextMenu = ({ x, y, options, onClose }) => {
   const menuRef = useRef(null);
   const [style, setStyle] = useState({ top: y, left: x, opacity: 0 });
 
-  useEffect(() => {
+  // Measure after layout so the menu can flip away from viewport edges
+  useLayoutEffect(() => {
     if (menuRef.current) {
       const rect = menuRef.current.getBoundingClientRect();
       let newX = x;
@@ -19,19 +20,16 @@ const ContextMenu = ({ x, y, options, onClose }) => {
         newY = y - rect.height;
       }
 
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- repositioning requires the rendered menu's measured size; runs once per (x,y)
       setStyle({ top: newY, left: newX, opacity: 1 });
     }
+  }, [x, y]);
 
-    const handleClickOutside = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
-        onClose();
-      }
-    };
-    
+  useEffect(() => {
     // Close on any click
     window.addEventListener('click', onClose);
     return () => window.removeEventListener('click', onClose);
-  }, [x, y, onClose]);
+  }, [onClose]);
 
   if (!options || options.length === 0) return null;
 
@@ -73,7 +71,7 @@ const ContextMenu = ({ x, y, options, onClose }) => {
               alignItems: 'center',
               gap: '10px'
             }}
-            onMouseEnter={(e) => e.currentTarget.style.background = opt.danger ? 'rgba(255, 95, 86, 0.2)' : 'rgba(61, 174, 233, 0.2)'}
+            onMouseEnter={(e) => e.currentTarget.style.background = opt.danger ? 'rgba(255, 95, 86, 0.2)' : 'color-mix(in srgb, var(--os-theme-accent, #3daee9) 20%, transparent)'}
             onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
           >
             {opt.icon && <span>{opt.icon}</span>}

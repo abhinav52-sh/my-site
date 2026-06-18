@@ -1,6 +1,34 @@
 import React, { useEffect, useRef } from 'react';
 import { useOS } from '../context/OSContext';
 
+class Particle {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.x = Math.random() * canvas.width;
+    this.y = Math.random() * canvas.height;
+    this.vx = (Math.random() - 0.5) * 0.5;
+    this.vy = (Math.random() - 0.5) * 0.5;
+    this.radius = Math.random() * 2 + 1;
+  }
+
+  update() {
+    this.x += this.vx;
+    this.y += this.vy;
+
+    if (this.x < 0 || this.x > this.canvas.width) this.vx *= -1;
+    if (this.y < 0 || this.y > this.canvas.height) this.vy *= -1;
+  }
+
+  draw(ctx, color) {
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.5;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+}
+
 const ParticleBackground = ({ absolute = false, diffused = false }) => {
   const { particlesEnabled } = useOS();
   const canvasRef = useRef(null);
@@ -30,33 +58,6 @@ const ParticleBackground = ({ absolute = false, diffused = false }) => {
         .getPropertyValue('--os-theme-particle').trim() || '#3daee9';
     };
 
-    class Particle {
-      constructor() {
-        this.x = Math.random() * canvas.width;
-        this.y = Math.random() * canvas.height;
-        this.vx = (Math.random() - 0.5) * 0.5;
-        this.vy = (Math.random() - 0.5) * 0.5;
-        this.radius = Math.random() * 2 + 1;
-      }
-
-      update() {
-        this.x += this.vx;
-        this.y += this.vy;
-
-        if (this.x < 0 || this.x > canvas.width) this.vx *= -1;
-        if (this.y < 0 || this.y > canvas.height) this.vy *= -1;
-      }
-
-      draw(color) {
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-        ctx.fillStyle = color;
-        ctx.globalAlpha = 0.5;
-        ctx.fill();
-        ctx.globalAlpha = 1;
-      }
-    }
-
     // Initialize particles (adjust count based on size/density)
     const initParticles = () => {
       // Calculate density: 1 particle per ~20000px^2 (reduced density)
@@ -68,7 +69,7 @@ const ParticleBackground = ({ absolute = false, diffused = false }) => {
       // Clamp count: min 20, max 150 to prevent performance issues
       const particleCount = Math.max(20, Math.min(150, calculatedCount));
 
-      particlesRef.current = Array.from({ length: particleCount }, () => new Particle());
+      particlesRef.current = Array.from({ length: particleCount }, () => new Particle(canvas));
     };
 
     const updateCanvasSize = () => {
@@ -93,7 +94,7 @@ const ParticleBackground = ({ absolute = false, diffused = false }) => {
 
       particlesRef.current.forEach(particle => {
         particle.update();
-        particle.draw(particleColor);
+        particle.draw(ctx, particleColor);
       });
 
       // Draw connections

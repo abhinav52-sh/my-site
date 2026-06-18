@@ -9,7 +9,7 @@ export const SYSTEM_SPECS = {
   cores: 16,
   memory: '64 GB DDR5',
   gpu: 'RTX 5090 Ti',
-  os: 'AbhinavOS v5.0',
+  os: 'AbhinavOS v6.0 "Aurora"',
   kernel: 'Linux 6.8.0-generic'
 };
 

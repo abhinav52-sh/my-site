@@ -7,8 +7,10 @@ const MazeGame = () => {
   const [time, setTime] = useState(0);
   const [difficulty, setDifficulty] = useState('medium');
   const [bestTimes, setBestTimes] = useState(() => {
-    const saved = localStorage.getItem('mazeBestTimes');
-    return saved ? JSON.parse(saved) : { easy: null, medium: null, hard: null };
+    try {
+      const saved = localStorage.getItem('mazeBestTimes');
+      return saved ? JSON.parse(saved) : { easy: null, medium: null, hard: null };
+    } catch { return { easy: null, medium: null, hard: null }; }
   });
 
   const gameRef = useRef({
@@ -182,6 +184,7 @@ const MazeGame = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- movePlayer reads refs/current state; re-binding on gameState is sufficient
   }, [gameState]);
 
   useEffect(() => {

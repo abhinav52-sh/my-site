@@ -1,12 +1,50 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useOS } from '../../context/OSContext';
-import { fileSystem } from '../../data/filesystem';
 import { THEMES } from '../../data/themes';
+
+// Static virtual file system shown by the terminal
+const virtualFS = {
+  root: {
+    'about': { type: 'app', appId: 'about' },
+    'contact': { type: 'app', appId: 'contact' },
+    'projects': { type: 'dir', appId: 'projects' },
+    'system-monitor': { type: 'app', appId: 'skills' },
+    'terminal': { type: 'app', appId: 'terminal' },
+    'settings': { type: 'app', appId: 'settings' },
+    'documents': { type: 'dir', appId: 'projects' },
+    'games': { type: 'dir', appId: 'games' },
+  },
+  games: {
+    'snake': { type: 'app', appId: 'game_snake' },
+    '2048': { type: 'app', appId: 'game_2048' },
+    'tictactoe': { type: 'app', appId: 'game_tictactoe' },
+    'maze': { type: 'app', appId: 'game_maze' },
+    'tetris': { type: 'app', appId: 'game_tetris' },
+  },
+  projects: {
+    'smart-helmet': { type: 'file', appId: 'proj_helmet' },
+    'discount-mate': { type: 'file', appId: 'proj_capstone' },
+    'patrolling-robot': { type: 'file', appId: 'proj_robot' },
+    'dev-deakin': { type: 'file', appId: 'proj_dev' },
+    'apt-detection': { type: 'file', appId: 'proj_apt' },
+  },
+  documents: {
+    'resume.pdf': { type: 'file', action: () => window.open('/resume.pdf', '_blank', 'noopener,noreferrer') },
+    'notes.txt': { type: 'file', content: "TODO: Update portfolio..." },
+  }
+};
+
+const commands = ['help', 'ls', 'whoami', 'neofetch', 'clear', 'cd', 'theme', 'resume', 'date', 'echo', 'history', 'cowsay', 'snake', '2048', 'tictactoe', 'maze', 'tetris', 'exit'];
+
+const getDirContent = (pathArray) => {
+  if (pathArray.length === 0) return virtualFS.root;
+  return virtualFS[pathArray[0]] || null;
+};
 
 const Terminal = ({ initialInput }) => {
   const { openApp, closeApp, updateOSTheme } = useOS();
   const [history, setHistory] = useState([
-    { type: 'output', text: "Welcome to AbhinavOS v5.0\nType 'help' to see available commands or 'ls' to list apps." }
+    { type: 'output', text: "Welcome to AbhinavOS v6.0 'Aurora'\nType 'help' to see available commands or 'ls' to list apps." }
   ]);
   const [input, setInput] = useState(initialInput || "");
   const [commandHistory, setCommandHistory] = useState([]);
@@ -16,7 +54,6 @@ const Terminal = ({ initialInput }) => {
   // Autocomplete State
   const [activeSuggestions, setActiveSuggestions] = useState([]);
   const [suggestionIndex, setSuggestionIndex] = useState(-1);
-  const [ghostSuggestion, setGhostSuggestion] = useState("");
   const [menuAbove, setMenuAbove] = useState(false); // Track if menu should appear above
   const suggestionRefs = useRef([]);
 
@@ -24,46 +61,10 @@ const Terminal = ({ initialInput }) => {
   const inputRef = useRef(null);
   const terminalRef = useRef(null); // Reference to terminal container
 
-  // Expanded Virtual File System
-  const virtualFS = {
-    root: {
-      'about': { type: 'app', appId: 'about' },
-      'contact': { type: 'app', appId: 'contact' },
-      'projects': { type: 'dir', appId: 'projects' },
-      'system-monitor': { type: 'app', appId: 'skills' },
-      'terminal': { type: 'app', appId: 'terminal' },
-      'settings': { type: 'app', appId: 'settings' },
-      'documents': { type: 'dir', appId: 'projects' },
-      'games': { type: 'dir', appId: 'games' },
-    },
-    games: {
-      'snake': { type: 'app', appId: 'game_snake' },
-      '2048': { type: 'app', appId: 'game_2048' },
-      'tictactoe': { type: 'app', appId: 'game_tictactoe' },
-      'maze': { type: 'app', appId: 'game_maze' },
-    },
-    projects: {
-      'smart-helmet': { type: 'file', appId: 'proj_helmet' },
-      'discount-mate': { type: 'file', appId: 'proj_capstone' },
-      'patrolling-robot': { type: 'file', appId: 'proj_robot' },
-      'dev-deakin': { type: 'file', appId: 'proj_dev' },
-    },
-    documents: {
-      'resume.pdf': { type: 'file', action: () => window.open('/resume.pdf', '_blank') },
-      'notes.txt': { type: 'file', content: "TODO: Update portfolio..." },
-    }
-  };
-
-  const getPrompt = () => {
+  const getPrompt = useCallback(() => {
     const pathStr = currentPath.length === 0 ? '~' : `~/${currentPath.join('/')}`;
     return `abhinav@system:${pathStr}$`;
-  };
-
-  const getDirContent = (pathArray) => {
-    if (pathArray.length === 0) return virtualFS.root;
-    const dirName = pathArray[0];
-    return virtualFS[dirName] || null;
-  };
+  }, [currentPath]);
 
   const resolvePath = (pathStr) => {
     if (!pathStr || pathStr === '.') return currentPath;
@@ -87,8 +88,6 @@ const Terminal = ({ initialInput }) => {
     return null;
   };
 
-  const commands = ['help', 'ls', 'whoami', 'clear', 'cd', 'theme', 'snake', '2048', 'tictactoe', 'maze'];
-
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [history]); // Only scroll on history changes, not when suggestions appear
@@ -105,7 +104,6 @@ const Terminal = ({ initialInput }) => {
       // Calculate position relative to terminal container
       const inputTop = inputRect.top - terminalRect.top;
       const inputBottom = inputRect.bottom - terminalRect.top;
-      const inputLeft = inputRect.left - terminalRect.left;
 
       // Calculate text width to position menu after the typed text
       const canvas = document.createElement('canvas');
@@ -127,7 +125,7 @@ const Terminal = ({ initialInput }) => {
         });
       }
     }
-  }, [activeSuggestions, input]);
+  }, [activeSuggestions, input, getPrompt]);
 
   // Scroll selected suggestion into view
   useEffect(() => {
@@ -139,49 +137,27 @@ const Terminal = ({ initialInput }) => {
     }
   }, [suggestionIndex]);
 
-  // Ghost Text Logic (Simple prefix match)
-  useEffect(() => {
-    if (input && activeSuggestions.length === 0) {
-      const lowerInput = input.toLowerCase();
-      const currentDir = getDirContent(currentPath);
-      const currentItems = currentDir ? Object.keys(currentDir) : [];
-      const allPossibilities = [...commands, ...currentItems];
+  // Ghost text — pure derivation from input + path (only when no menu is open)
+  const ghostSuggestion = useMemo(() => {
+    if (!input || activeSuggestions.length > 0) return "";
+    const lowerInput = input.toLowerCase();
+    const currentDir = getDirContent(currentPath);
+    const currentItems = currentDir ? Object.keys(currentDir) : [];
 
-      // Only show ghost text if it's a unique match or a very strong signal
-      // For simplicity, we'll just check if there's a single direct match in the current context
-
-      // Check for 'cd' specifically
-      if (lowerInput.startsWith('cd ')) {
-        const query = lowerInput.slice(3);
-        const dirs = currentItems.filter(k => currentDir[k].type === 'dir');
-        const match = dirs.find(d => d.startsWith(query));
-        if (match && match !== query) {
-          setGhostSuggestion(match.slice(query.length));
-          return;
-        }
-      }
-      // Check for 'ls' specifically
-      else if (lowerInput.startsWith('ls ')) {
-        const query = lowerInput.slice(3);
-        const match = currentItems.find(item => item.startsWith(query));
-        if (match && match !== query) {
-          setGhostSuggestion(match.slice(query.length));
-          return;
-        }
-      }
-      // General
-      else if (!lowerInput.includes(' ')) {
-        const match = allPossibilities.find(item => item.startsWith(lowerInput));
-        if (match && match !== lowerInput) {
-          setGhostSuggestion(match.slice(lowerInput.length));
-          return;
-        }
-      }
-
-      setGhostSuggestion("");
-    } else {
-      setGhostSuggestion("");
+    if (lowerInput.startsWith('cd ')) {
+      const query = lowerInput.slice(3);
+      const dirs = currentItems.filter(k => currentDir[k].type === 'dir');
+      const match = dirs.find(d => d.startsWith(query));
+      if (match && match !== query) return match.slice(query.length);
+    } else if (lowerInput.startsWith('ls ')) {
+      const query = lowerInput.slice(3);
+      const match = currentItems.find(item => item.startsWith(query));
+      if (match && match !== query) return match.slice(query.length);
+    } else if (!lowerInput.includes(' ')) {
+      const match = [...commands, ...currentItems].find(item => item.startsWith(lowerInput));
+      if (match && match !== lowerInput) return match.slice(lowerInput.length);
     }
+    return "";
   }, [input, currentPath, activeSuggestions]);
 
   const executeCommand = (cmdLine) => {
@@ -200,7 +176,51 @@ const Terminal = ({ initialInput }) => {
     const currentDir = getDirContent(currentPath);
 
     if (cmd === 'help') {
-      response = "Available commands:\n  ls [dir]      - List contents\n  cd [dir]      - Change directory\n  clear         - Clear terminal\n  whoami        - Display user info\n  theme [name]  - Change OS theme\n  exit          - Close terminal\n  [name]        - Run app or open file\n\nGames:\n  snake         - Play Snake\n  2048          - Play 2048 puzzle\n  tictactoe     - Play Tic-Tac-Toe\n  maze          - Play Maze Runner\n\nTip: Use 'Tab' for auto-completion. Press 'ESC' to exit games.";
+      response = "Available commands:\n  ls [dir]      - List contents\n  cd [dir]      - Change directory\n  clear         - Clear terminal\n  whoami        - Display user info\n  neofetch      - System info (try it!)\n  theme [name]  - Change OS theme\n  resume        - Open my resume (PDF)\n  date          - Show current date/time\n  echo [text]   - Print text\n  history       - Show command history\n  cowsay [text] - A cow says things\n  exit          - Close terminal\n  [name]        - Run app or open file\n\nGames:\n  snake         - Play Snake\n  2048          - Play 2048 puzzle\n  tictactoe     - Play Tic-Tac-Toe\n  maze          - Play Maze Runner\n  tetris        - Play Tetris\n\nTip: Use Tab for auto-completion, ↑↓ for command history.\nPsst... there might be a few hidden commands. ☕";
+    }
+    else if (cmd === 'neofetch') {
+      response = (
+        <div style={{ display: 'flex', gap: '20px', alignItems: 'flex-start', padding: '4px 0' }}>
+          <pre style={{ margin: 0, color: 'var(--os-theme-accent, #3daee9)', flexShrink: 0, fontSize: '10px', lineHeight: '1.35', userSelect: 'text' }}>{[
+            ' ██████╗ ███████╗',
+            '██╔══██╗██╔════╝',
+            '███████║███████╗ ',
+            '██╔══██║╚════██║ ',
+            '██║  ██║███████║ ',
+            '╚═╝  ╚═╝╚══════╝ ',
+          ].join('\n')}</pre>
+          <div style={{ fontSize: '12px', lineHeight: '1.75', userSelect: 'text' }}>
+            <div style={{ marginBottom: '2px' }}>
+              <span style={{ color: 'var(--os-theme-accent, #3daee9)', fontWeight: 700 }}>abhinav</span>
+              <span style={{ color: '#444' }}>@</span>
+              <span style={{ color: 'var(--os-theme-accent, #3daee9)', fontWeight: 700 }}>AbhinavOS</span>
+            </div>
+            <div style={{ color: '#333', marginBottom: '4px' }}>{'─'.repeat(22)}</div>
+            {[
+              ['OS',      'AbhinavOS v6.0 Aurora (React + Vite)'],
+              ['Host',    'Portfolio · abhinavsharma.cc'],
+              ['Shell',   'AbhinavSH 1.0'],
+              ['Degree',  'Software Engineering (Hons)'],
+              ['WAM',     '74 · Distinction Average'],
+              ['Role',    'Research Assistant · IoT Security'],
+              ['Research', 'APT detection · ICONIP 2026'],
+              ['Stack',   'Python · JS · C++ · C#'],
+              ['Skills',  'Security · ML · IoT · Web'],
+              ['Status',  'Open to grad / research roles 🟢'],
+            ].map(([k, v]) => (
+              <div key={k}>
+                <span style={{ color: 'var(--os-theme-accent, #3daee9)', display: 'inline-block', minWidth: '52px' }}>{k}:</span>
+                <span style={{ color: '#bbb' }}>{v}</span>
+              </div>
+            ))}
+            <div style={{ marginTop: '8px', display: 'flex', gap: '5px' }}>
+              {['#1a1a1a','#e74c3c','#2ecc71','#f1c40f','var(--os-theme-accent, #3daee9)','#9b59b6','#bbb','#fff'].map(c => (
+                <div key={c} style={{ width: '16px', height: '16px', borderRadius: '4px', background: c, border: '1px solid rgba(255,255,255,0.08)' }} />
+              ))}
+            </div>
+          </div>
+        </div>
+      );
     }
     else if (cmd === 'ls') {
       let targetDir = currentDir;
@@ -236,7 +256,6 @@ const Terminal = ({ initialInput }) => {
     else if (cmd === 'clear') {
       setHistory([]);
       setInput("");
-      setGhostSuggestion("");
       setActiveSuggestions([]);
       return;
     }
@@ -258,6 +277,35 @@ const Terminal = ({ initialInput }) => {
     }
     else if (cmd === 'whoami') {
       response = "Abhinav Sharma - Software Engineer\nFull Stack Developer | AI Enthusiast";
+    }
+    else if (cmd === 'date') {
+      response = new Date().toString();
+    }
+    else if (cmd === 'echo') {
+      response = args || "";
+    }
+    else if (cmd === 'history') {
+      response = commandHistory.length > 0
+        ? commandHistory.map((c, i) => `  ${String(i + 1).padStart(3)}  ${c}`).join('\n')
+        : "(no history yet)";
+    }
+    else if (cmd === 'resume') {
+      window.open('/resume.pdf', '_blank', 'noopener,noreferrer');
+      response = "Opening resume.pdf...";
+    }
+    else if (cmd === 'cowsay') {
+      const msg = args || "Hire Abhinav!";
+      const border = '-'.repeat(msg.length + 2);
+      response = ` ${border}\n< ${msg} >\n ${border}\n        \\   ^__^\n         \\  (oo)\\_______\n            (__)\\       )\\/\\\n                ||----w |\n                ||     ||`;
+    }
+    else if (cmd === 'sudo') {
+      response = "abhinav is not in the sudoers file.\nThis incident will be reported. 😉";
+    }
+    else if (cmd === 'coffee' || cmd === 'brew') {
+      response = "      ( (\n       ) )\n    ........\n    |      |]\n    \\      /\n     `----'\n\nError 418: I'm a teapot. But here's a virtual coffee anyway. ☕";
+    }
+    else if (cmd === 'rm') {
+      response = args.includes('-rf') ? "Nice try. This OS is read-only for visitors. 🛡️" : `rm: cannot remove '${args}': Permission denied`;
     }
     else if (cmd === 'theme') {
       const themeName = args.trim();
@@ -284,6 +332,10 @@ const Terminal = ({ initialInput }) => {
     else if (cmd === 'maze') {
       openApp('game_maze');
       response = "Launching Maze Runner...";
+    }
+    else if (cmd === 'tetris') {
+      openApp('game_tetris');
+      response = "Launching Tetris...";
     }
     // Direct Execution
     else if (currentDir && currentDir[cmdLine]) {
@@ -312,7 +364,6 @@ const Terminal = ({ initialInput }) => {
     if (response) newHistory.push({ type: 'output', text: response });
     setHistory(newHistory);
     setInput("");
-    setGhostSuggestion("");
     setActiveSuggestions([]);
   };
 
@@ -331,6 +382,12 @@ const Terminal = ({ initialInput }) => {
       }
       if (e.key === 'Enter' || e.key === 'Tab') {
         e.preventDefault();
+        // Enter with nothing highlighted runs the typed command directly —
+        // otherwise every fully-typed command would need Enter twice
+        if (e.key === 'Enter' && suggestionIndex === -1) {
+          executeCommand(input.trim());
+          return;
+        }
         // If no suggestion is selected, use the first one
         const selectedIndex = suggestionIndex !== -1 ? suggestionIndex : 0;
         const selected = activeSuggestions[selectedIndex];
@@ -349,7 +406,6 @@ const Terminal = ({ initialInput }) => {
         }
         setActiveSuggestions([]);
         setSuggestionIndex(-1);
-        setGhostSuggestion("");
         return;
       }
       if (e.key === 'Escape') {
@@ -394,7 +450,6 @@ const Terminal = ({ initialInput }) => {
       // If ghost suggestion exists and no list active, take it
       if (ghostSuggestion && activeSuggestions.length === 0) {
         setInput(input + ghostSuggestion);
-        setGhostSuggestion("");
         return;
       }
 
@@ -502,21 +557,6 @@ const Terminal = ({ initialInput }) => {
     }
   };
 
-  const handleSuggestionClick = (suggestion) => {
-    const parts = input.split(' ');
-    if (parts.length > 1) {
-      parts.pop();
-      const suffix = suggestion.endsWith('/') ? suggestion : suggestion + " ";
-      setInput(parts.join(' ') + " " + suffix);
-    } else {
-      const suffix = suggestion.endsWith('/') ? suggestion : suggestion + " ";
-      setInput(suffix);
-    }
-    setActiveSuggestions([]);
-    setSuggestionIndex(-1);
-    inputRef.current?.focus();
-  };
-
   return (
     <div
       className="terminal-window"
@@ -539,7 +579,7 @@ const Terminal = ({ initialInput }) => {
                 <span className="command-text">{item.text}</span>
               </div>
             ) : (
-              <div className="output-line" style={{ whiteSpace: 'pre-wrap' }}>{item.text}</div>
+              <div className="output-line" style={{ whiteSpace: typeof item.text === 'string' ? 'pre-wrap' : 'normal' }}>{item.text}</div>
             )}
           </div>
         ))}

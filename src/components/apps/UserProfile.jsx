@@ -4,12 +4,18 @@ import { trackResumeDownload } from '../../utils/analytics';
 
 const ROLES = ['Software Engineer', 'Full Stack Developer', 'AI Enthusiast', 'Problem Solver'];
 
+const BIRTH_DATE = new Date('2004-06-19');
+
+// Konami Code: ↑ ↑ ↓ ↓ ← → ← → B A
+const KONAMI_CODE = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
+
 import { THEMES } from '../../data/themes';
-import { USER_PROFILE, TIMELINE_DATA, EXPERIENCE_DATA, SKILLS_DATA } from '../../data/userProfile';
+import { USER_PROFILE, TIMELINE_DATA, EXPERIENCE_DATA, SKILLS_DATA, RESEARCH_DATA, FEATURED_PROJECTS } from '../../data/userProfile';
+import { fileSystem } from '../../data/filesystem';
 import ParticleBackground from '../ParticleBackground';
 
 const UserProfile = () => {
-    const { openApp, osTheme, updateOSTheme } = useOS();
+    const { openApp, osTheme, updateOSTheme, notify } = useOS();
     const [ageData, setAgeData] = useState({ level: 21, progress: 0 });
     const [showTerminal, setShowTerminal] = useState(false);
     const [terminalHistory, setTerminalHistory] = useState([]);
@@ -20,11 +26,7 @@ const UserProfile = () => {
     const scrollRef = useRef(null);
     const terminalOutputRef = useRef(null);
 
-    const BIRTH_DATE = new Date('2004-06-19');
     const currentTheme = THEMES[osTheme] || THEMES.default;
-
-    // Konami Code: ↑ ↑ ↓ ↓ ← → ← → B A
-    const KONAMI_CODE = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
 
     useEffect(() => {
         const updateAge = () => {
@@ -107,14 +109,14 @@ const UserProfile = () => {
                 output.push('Hardware: Arduino, Raspberry Pi, LoRaWAN');
                 break;
             case 'contact':
-                output.push('Email: abhinav431@gmail.com');
+                output.push('Email: contact@abhinavsharma.cc');
                 output.push('LinkedIn: linkedin.com/in/abhinav431');
                 output.push('Location: Melbourne, Australia');
                 break;
             case 'clear':
                 setTerminalHistory([]);
                 return;
-            case 'theme':
+            case 'theme': {
                 const themeName = parts[1];
                 if (themeName && THEMES[themeName]) {
                     updateOSTheme(themeName);
@@ -123,6 +125,7 @@ const UserProfile = () => {
                     output.push('Available themes: ' + Object.keys(THEMES).join(', '));
                 }
                 break;
+            }
             case 'exit':
                 setShowTerminal(false);
                 return;
@@ -220,39 +223,6 @@ const UserProfile = () => {
                 transition: 'color 0.5s ease'
             }}>
 
-                {/* Theme Switcher - Positioned absolute top-left */}
-                <div
-                    onMouseDown={(e) => e.stopPropagation()} // Prevent window drag/unmaximize
-                    style={{
-                        position: 'absolute',
-                        top: '20px',
-                        left: '20px',
-                        zIndex: 5002,
-                        display: 'flex',
-                        gap: '6px', // Reduced gap
-                        background: 'rgba(0,0,0,0.5)',
-                        padding: '6px', // Reduced padding
-                        borderRadius: '20px',
-                        backdropFilter: 'blur(10px)'
-                    }}>
-                    {Object.keys(THEMES).map(key => (
-                        <button
-                            key={key}
-                            onClick={() => updateOSTheme(key)}
-                            style={{
-                                width: '16px', // FIXED: Smaller size (was 24px)
-                                height: '16px',
-                                borderRadius: '50%',
-                                border: osTheme === key ? `2px solid ${THEMES[key].accent}` : '1px solid rgba(255,255,255,0.2)',
-                                background: THEMES[key].accent,
-                                cursor: 'pointer',
-                                transition: 'all 0.2s'
-                            }}
-                            title={THEMES[key].name}
-                        />
-                    ))}
-                </div>
-
                 {/* Easter Egg Notification */}
                 {easterEggActive && (
                     <div style={{
@@ -339,48 +309,44 @@ const UserProfile = () => {
                     </div>
                 )}
 
-                {/* HERO BANNER */}
+                {/* HERO BANNER — compact, leads with availability */}
                 <div className="hero-banner" style={{
-                    height: '220px',
-                    background: `linear-gradient(45deg, transparent, ${currentTheme.accent}30)`,
+                    height: '170px',
+                    backgroundImage: `linear-gradient(45deg, transparent, ${currentTheme.accent}30)`,
                     backgroundSize: '400% 400%',
                     animation: 'gradientBG 15s ease infinite',
                     position: 'relative',
                     flexShrink: 0,
                     zIndex: 1,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
                     overflow: 'hidden'
                 }}>
                     {/* Particles restricted to this banner */}
                     <ParticleBackground absolute={true} />
 
-                    <h1 style={{
-                        fontSize: '4rem',
-                        fontWeight: '900',
-                        color: 'rgba(255,255,255,0.05)',
-                        letterSpacing: '10px',
-                        textTransform: 'uppercase',
-                        pointerEvents: 'none',
-                        margin: 0, // Reset margin
-                        paddingLeft: '10px', // Compensate for letter-spacing
-                        textAlign: 'center', // Ensure center alignment
-                        width: '100%', // Ensure full width
-                        zIndex: 2 // Ensure text is above particles
-                    }}>
-                        Portfolio
-                    </h1>
-
+                    {/* Availability pill — the first thing a recruiter should read */}
                     <div style={{
-                        position: 'absolute', top: '15px', right: '15px',
-                        background: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(5px)',
-                        padding: '6px 12px', borderRadius: '20px',
-                        fontSize: '11px', fontWeight: '600', letterSpacing: '0.5px',
-                        border: `1px solid ${currentTheme.accent}30`,
+                        position: 'absolute', top: '18px', left: '50%', transform: 'translateX(-50%)',
+                        display: 'inline-flex', alignItems: 'center', gap: '8px',
+                        background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(8px)',
+                        padding: '8px 18px', borderRadius: '24px', whiteSpace: 'nowrap',
+                        fontSize: '12px', fontWeight: 600, letterSpacing: '0.4px',
+                        border: `1px solid ${currentTheme.accent}35`,
+                        color: currentTheme.text,
                         zIndex: 2
                     }}>
-                        INTERACTIVE MODE • Press Ctrl+` for terminal
+                        <span style={{
+                            width: '8px', height: '8px', borderRadius: '50%', background: '#2ecc71',
+                            boxShadow: '0 0 8px #2ecc71', animation: 'pulse-soft 2s ease-in-out infinite', flexShrink: 0
+                        }} />
+                        RA in IoT Security · open to graduate &amp; research roles
+                    </div>
+
+                    <div style={{
+                        position: 'absolute', bottom: '12px', right: '15px',
+                        fontSize: '10px', letterSpacing: '0.5px', color: 'rgba(255,255,255,0.35)',
+                        zIndex: 2
+                    }}>
+                        Ctrl+` opens a terminal, if that's your thing
                     </div>
                 </div>
 
@@ -451,39 +417,62 @@ const UserProfile = () => {
                                     </span>
                                 </div>
 
-                                <div style={{ display: 'flex', gap: '10px', marginTop: '25px' }}>
+                                {/* Resume is THE conversion — it lives above the fold */}
+                                <button
+                                    onClick={handleDownloadResume}
+                                    disabled={downloadingResume}
+                                    className="action-btn primary"
+                                    style={{
+                                        width: '100%',
+                                        padding: '13px',
+                                        marginTop: '25px',
+                                        border: 'none',
+                                        borderRadius: '8px',
+                                        fontWeight: 'bold',
+                                        cursor: downloadingResume ? 'not-allowed' : 'pointer',
+                                        transition: 'all 0.2s',
+                                        fontSize: '14px',
+                                        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '9px',
+                                        background: downloadingResume ? '#666' : `linear-gradient(135deg, ${currentTheme.accent}, ${currentTheme.accent}cc)`,
+                                        color: osTheme === 'terminal' ? '#000' : 'white',
+                                        boxShadow: downloadingResume ? 'none' : `0 4px 15px ${currentTheme.accent}40`
+                                    }}
+                                >
+                                    <span style={{ fontSize: '16px' }}>{downloadingResume ? '⏳' : '📥'}</span>
+                                    {downloadingResume ? 'Downloading…' : 'Download Resume'}
+                                </button>
+                                <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
                                     <button
                                         onClick={() => openApp('contact')}
-                                        className="action-btn primary"
-                                        style={{
-                                            flex: 1,
-                                            padding: '12px',
-                                            border: 'none',
-                                            borderRadius: '8px',
-                                            fontWeight: 'bold',
-                                            cursor: 'pointer',
-                                            transition: 'all 0.2s',
-                                            fontSize: '14px',
-                                            background: `linear-gradient(135deg, ${currentTheme.accent}, ${currentTheme.accent}cc)`,
-                                            color: osTheme === 'terminal' ? '#000' : 'white',
-                                            boxShadow: `0 4px 15px ${currentTheme.accent}40`
-                                        }}
-                                    >
-                                        Contact
-                                    </button>
-                                    <button
-                                        onClick={() => window.open('https://linkedin.com/in/abhinav431', '_blank')}
                                         className="action-btn secondary"
                                         style={{
                                             flex: 1,
-                                            padding: '12px',
+                                            padding: '11px',
                                             border: `1px solid ${currentTheme.accent}40`,
                                             borderRadius: '8px',
                                             background: 'rgba(255,255,255,0.05)',
                                             color: currentTheme.text,
                                             cursor: 'pointer',
                                             fontWeight: 'bold',
-                                            fontSize: '14px',
+                                            fontSize: '13px',
+                                            transition: 'all 0.2s'
+                                        }}
+                                    >
+                                        Contact
+                                    </button>
+                                    <button
+                                        onClick={() => window.open('https://linkedin.com/in/abhinav431', '_blank', 'noopener,noreferrer')}
+                                        className="action-btn secondary"
+                                        style={{
+                                            flex: 1,
+                                            padding: '11px',
+                                            border: `1px solid ${currentTheme.accent}40`,
+                                            borderRadius: '8px',
+                                            background: 'rgba(255,255,255,0.05)',
+                                            color: currentTheme.text,
+                                            cursor: 'pointer',
+                                            fontWeight: 'bold',
+                                            fontSize: '13px',
                                             transition: 'all 0.2s'
                                         }}
                                     >
@@ -542,17 +531,27 @@ const UserProfile = () => {
                                 <span className="icon" style={{ fontSize: '18px' }}>📍</span>
                                 <span style={{ color: currentTheme.text }}>Melbourne, Australia</span>
                             </div>
-                            <div className="contact-row" style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '15px',
-                                marginBottom: '15px',
-                                padding: '10px',
-                                borderRadius: '8px',
-                                transition: 'background 0.2s'
-                            }}>
+                            <div
+                                className="contact-row"
+                                onClick={() => {
+                                    navigator.clipboard.writeText(USER_PROFILE.email)
+                                        .then(() => notify('Email copied to clipboard', '📋'))
+                                        .catch(() => { window.location.href = `mailto:${USER_PROFILE.email}`; });
+                                }}
+                                title="Click to copy"
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '15px',
+                                    marginBottom: '15px',
+                                    padding: '10px',
+                                    borderRadius: '8px',
+                                    cursor: 'pointer',
+                                    transition: 'background 0.2s'
+                                }}>
                                 <span className="icon" style={{ fontSize: '18px' }}>📧</span>
-                                <a href="mailto:abhinav431@gmail.com" style={{ color: currentTheme.accent, textDecoration: 'none' }}>abhinav431@gmail.com</a>
+                                <span style={{ color: currentTheme.accent }}>{USER_PROFILE.email}</span>
+                                <span style={{ marginLeft: 'auto', fontSize: '12px', color: '#666' }}>⎘</span>
                             </div>
                             <div className="contact-row" style={{
                                 display: 'flex',
@@ -567,33 +566,6 @@ const UserProfile = () => {
                                 <span style={{ color: currentTheme.text }}>+61 414 351 888</span>
                             </div>
 
-                            {/* Download Resume with Animation */}
-                            <button
-                                onClick={handleDownloadResume}
-                                disabled={downloadingResume}
-                                style={{
-                                    width: '100%',
-                                    padding: '15px',
-                                    background: downloadingResume ? '#666' : `linear-gradient(135deg, ${currentTheme.accent}, ${currentTheme.accent}cc)`,
-                                    color: osTheme === 'terminal' ? '#000' : 'white',
-                                    border: 'none',
-                                    borderRadius: '8px',
-                                    cursor: downloadingResume ? 'not-allowed' : 'pointer',
-                                    fontSize: '15px',
-                                    fontWeight: 'bold',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    gap: '10px',
-                                    marginTop: '20px',
-                                    transition: 'all 0.2s',
-                                    boxShadow: downloadingResume ? 'none' : `0 4px 15px ${currentTheme.accent}40`,
-                                    transform: downloadingResume ? 'scale(0.95)' : 'scale(1)'
-                                }}
-                            >
-                                <span style={{ fontSize: '18px' }}>{downloadingResume ? '⏳' : '📥'}</span>
-                                {downloadingResume ? 'Downloading...' : 'Download Resume'}
-                            </button>
                         </div>
 
                     </div>
@@ -606,8 +578,8 @@ const UserProfile = () => {
                                 <p style={{
                                     color: currentTheme.text,
                                     lineHeight: '1.8',
-                                    fontSize: '16px',
-                                    margin: 0,
+                                    fontSize: '15px',
+                                    margin: '0 0 14px 0',
                                     background: `${currentTheme.accent}10`,
                                     padding: '20px',
                                     borderRadius: '12px',
@@ -615,17 +587,114 @@ const UserProfile = () => {
                                     transition: 'all 0.5s ease'
                                 }}>
                                     {USER_PROFILE.bio.intro}
-                                    {USER_PROFILE.bio.description}
                                     <br /><br />
-                                    {USER_PROFILE.bio.outro}
+                                    {USER_PROFILE.bio.description}
                                 </p>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                                    {[
+                                        ['🎓', 'BSE (Honours) · Deakin · 2026'],
+                                        ['📊', 'WAM 74 · Distinction'],
+                                        ['📍', 'Melbourne, Australia'],
+                                        ['🟢', 'RA · open to grad & research roles'],
+                                    ].map(([icon, label]) => (
+                                        <span key={label} style={{
+                                            display: 'inline-flex', alignItems: 'center', gap: '7px',
+                                            fontSize: '12px', fontWeight: 600, color: currentTheme.text,
+                                            background: 'rgba(255,255,255,0.04)', border: `1px solid ${currentTheme.accent}25`,
+                                            padding: '7px 13px', borderRadius: '20px',
+                                        }}>
+                                            <span>{icon}</span>{label}
+                                        </span>
+                                    ))}
+                                </div>
                             </Section>
                         </FadeInSection>
 
-                        {/* Interactive Timeline */}
+                        {/* RESEARCH SPOTLIGHT — the differentiator, front and centre */}
                         <FadeInSection>
-                            <Section title="Journey Timeline" theme={currentTheme}>
-                                <InteractiveTimeline data={TIMELINE_DATA} theme={currentTheme} />
+                            <Section title="Research Spotlight" theme={currentTheme}>
+                                <div style={{
+                                    background: currentTheme.cardBg,
+                                    border: `1px solid ${currentTheme.accent}30`,
+                                    borderRadius: '16px',
+                                    padding: '24px',
+                                    boxShadow: `0 10px 30px ${currentTheme.accent}15`,
+                                    transition: 'all 0.5s ease'
+                                }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px', marginBottom: '6px' }}>
+                                        <div style={{ fontSize: '19px', fontWeight: 800, color: currentTheme.text }}>{RESEARCH_DATA.title}</div>
+                                        <span style={{
+                                            fontSize: '11px', fontWeight: 700, letterSpacing: '0.4px', whiteSpace: 'nowrap',
+                                            color: currentTheme.accent, background: `${currentTheme.accent}18`,
+                                            border: `1px solid ${currentTheme.accent}40`,
+                                            padding: '5px 12px', borderRadius: '20px'
+                                        }}>📄 {RESEARCH_DATA.venue}</span>
+                                    </div>
+                                    <div style={{ fontSize: '12px', color: '#888', marginBottom: '14px' }}>{RESEARCH_DATA.subtitle}</div>
+
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '10px', marginBottom: '16px' }}>
+                                        {RESEARCH_DATA.metrics.map(({ value, label }) => (
+                                            <div key={label} style={{
+                                                background: 'rgba(0,0,0,0.25)', borderRadius: '12px', padding: '13px 10px',
+                                                border: `1px solid ${currentTheme.accent}20`, textAlign: 'center'
+                                            }}>
+                                                <div style={{ fontSize: '21px', fontWeight: 800, color: currentTheme.accent, lineHeight: 1.1 }}>{value}</div>
+                                                <div style={{ fontSize: '10px', color: '#999', marginTop: '5px', lineHeight: 1.4 }}>{label}</div>
+                                            </div>
+                                        ))}
+                                    </div>
+
+                                    <p style={{ fontSize: '13px', lineHeight: 1.7, color: currentTheme.text, margin: '0 0 16px 0', opacity: 0.9 }}>
+                                        {RESEARCH_DATA.summary}
+                                    </p>
+
+                                    <button
+                                        onClick={() => openApp(RESEARCH_DATA.appId)}
+                                        className="action-btn secondary"
+                                        style={{
+                                            padding: '10px 20px', borderRadius: '8px', cursor: 'pointer',
+                                            border: `1px solid ${currentTheme.accent}50`, background: `${currentTheme.accent}12`,
+                                            color: currentTheme.accent, fontWeight: 700, fontSize: '13px', transition: 'all 0.2s'
+                                        }}
+                                    >
+                                        Explore the research →
+                                    </button>
+                                </div>
+                            </Section>
+                        </FadeInSection>
+
+                        {/* FEATURED WORK — direct paths into the project apps */}
+                        <FadeInSection>
+                            <Section title="Featured Work" theme={currentTheme}>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+                                    {FEATURED_PROJECTS.map(({ appId, blurb }) => {
+                                        const app = fileSystem[appId];
+                                        if (!app) return null;
+                                        return (
+                                            <div
+                                                key={appId}
+                                                className="featured-card"
+                                                onClick={() => openApp(appId)}
+                                                style={{
+                                                    background: currentTheme.cardBg,
+                                                    border: `1px solid ${currentTheme.accent}20`,
+                                                    borderRadius: '14px', padding: '16px',
+                                                    cursor: 'pointer', transition: 'all 0.2s ease'
+                                                }}
+                                            >
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '11px', marginBottom: '10px' }}>
+                                                    <img src={app.icon} width="34" height="34" alt="" />
+                                                    <div style={{ fontSize: '14px', fontWeight: 700, color: currentTheme.text }}>{app.title}</div>
+                                                </div>
+                                                <div style={{ fontSize: '12px', color: '#999', lineHeight: 1.6 }}>{blurb}</div>
+                                                <div style={{ fontSize: '11px', fontWeight: 700, color: currentTheme.accent, marginTop: '10px' }}>Open app →</div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                                <div style={{ fontSize: '12px', color: '#777', marginTop: '12px' }}>
+                                    More in the <span onClick={() => openApp('projects')} style={{ color: currentTheme.accent, cursor: 'pointer', fontWeight: 600 }}>File Manager</span> — including research artefacts and games.
+                                </div>
                             </Section>
                         </FadeInSection>
 
@@ -638,6 +707,7 @@ const UserProfile = () => {
                                         company={exp.company}
                                         date={exp.date}
                                         color={exp.color || currentTheme.accent}
+                                        current={exp.current}
                                         theme={currentTheme}
                                     >
                                         {exp.points.map((point, i) => (
@@ -673,6 +743,13 @@ const UserProfile = () => {
                             </Section>
                         </FadeInSection>
 
+                        {/* Timeline last — context for the curious, not the headline */}
+                        <FadeInSection>
+                            <Section title="Journey Timeline" theme={currentTheme}>
+                                <InteractiveTimeline data={TIMELINE_DATA} theme={currentTheme} />
+                            </Section>
+                        </FadeInSection>
+
                     </div>
 
                 </div>
@@ -698,6 +775,14 @@ const UserProfile = () => {
                 }
                 .action-btn.secondary:hover {
                     background: rgba(255,255,255,0.1);
+                }
+                .featured-card:hover {
+                    transform: translateY(-3px);
+                    box-shadow: 0 10px 24px rgba(0,0,0,0.35);
+                }
+                @keyframes pulse-soft {
+                    0%, 100% { opacity: 1; }
+                    50% { opacity: 0.45; }
                 }
             `}</style>
             </div>
@@ -758,9 +843,11 @@ const Typewriter = ({ texts, theme }) => {
 
         if (isDeleting) {
             if (text === '') {
-                setIsDeleting(false);
-                setLoopNum(prev => prev + 1);
-                timer = setTimeout(() => { }, 200);
+                // Pause briefly before typing the next word
+                timer = setTimeout(() => {
+                    setIsDeleting(false);
+                    setLoopNum(prev => prev + 1);
+                }, 200);
             } else {
                 timer = setTimeout(() => {
                     setText(fullText.substring(0, text.length - 1));
@@ -792,8 +879,9 @@ const Typewriter = ({ texts, theme }) => {
     );
 };
 
+// Descriptions are always visible — recruiters skim, they don't click
 const InteractiveTimeline = ({ data, theme }) => {
-    const [selectedIndex, setSelectedIndex] = useState(null);
+    const [hovered, setHovered] = useState(null);
 
     return (
         <div style={{ position: 'relative', paddingLeft: '30px' }}>
@@ -809,12 +897,12 @@ const InteractiveTimeline = ({ data, theme }) => {
             {data.map((item, index) => (
                 <div
                     key={index}
-                    onClick={() => setSelectedIndex(selectedIndex === index ? null : index)}
+                    onMouseEnter={() => setHovered(index)}
+                    onMouseLeave={() => setHovered(null)}
                     style={{
-                        marginBottom: '30px',
-                        cursor: 'pointer',
+                        marginBottom: '22px',
                         transition: 'all 0.3s',
-                        transform: selectedIndex === index ? 'translateX(10px)' : 'translateX(0)'
+                        transform: hovered === index ? 'translateX(8px)' : 'translateX(0)'
                     }}
                 >
                     <div style={{
@@ -827,48 +915,36 @@ const InteractiveTimeline = ({ data, theme }) => {
                         boxShadow: `0 0 10px ${theme.accent}`,
                         border: `2px solid ${theme.bg}`,
                         transition: 'all 0.3s',
-                        transform: selectedIndex === index ? 'scale(1.5)' : 'scale(1)'
+                        transform: hovered === index ? 'scale(1.4)' : 'scale(1)'
                     }} />
 
                     <div style={{
-                        background: selectedIndex === index ? `${theme.accent}15` : `${theme.accent}05`,
-                        padding: '15px 20px',
+                        background: hovered === index ? `${theme.accent}12` : `${theme.accent}05`,
+                        padding: '14px 18px',
                         borderRadius: '12px',
-                        border: `1px solid ${selectedIndex === index ? theme.accent : `${theme.accent}30`}`,
+                        border: `1px solid ${hovered === index ? theme.accent : `${theme.accent}30`}`,
                         transition: 'all 0.3s'
                     }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px' }}>
-                            <span style={{ fontSize: '18px', fontWeight: 'bold', color: theme.text }}>{item.title}</span>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', gap: '10px' }}>
+                            <span style={{ fontSize: '16px', fontWeight: 'bold', color: theme.text }}>{item.title}</span>
                             <span style={{
                                 fontSize: '12px',
                                 color: theme.accent,
                                 background: `${theme.accent}20`,
                                 padding: '4px 10px',
                                 borderRadius: '20px',
-                                fontWeight: 'bold'
+                                fontWeight: 'bold',
+                                flexShrink: 0,
+                                whiteSpace: 'nowrap'
                             }}>{item.year}</span>
                         </div>
-                        <div style={{ fontSize: '14px', color: theme.accent, marginBottom: '8px', fontWeight: '600' }}>{item.company}</div>
-                        {selectedIndex === index && (
-                            <div style={{
-                                fontSize: '13px',
-                                color: theme.text,
-                                marginTop: '10px',
-                                opacity: 0,
-                                animation: 'fadeIn 0.3s forwards'
-                            }}>
-                                {item.description}
-                            </div>
-                        )}
+                        <div style={{ fontSize: '13px', color: theme.accent, marginBottom: '6px', fontWeight: '600' }}>{item.company}</div>
+                        <div style={{ fontSize: '13px', color: theme.text, opacity: 0.85, lineHeight: 1.55 }}>
+                            {item.description}
+                        </div>
                     </div>
                 </div>
             ))}
-
-            <style>{`
-                @keyframes fadeIn {
-                    to { opacity: 1; }
-                }
-            `}</style>
         </div>
     );
 };
@@ -920,7 +996,7 @@ const Section = ({ title, children, theme }) => (
     </div>
 );
 
-const ExpItem = ({ role, company, date, children, color, theme }) => (
+const ExpItem = ({ role, company, date, children, color, current, theme }) => (
     <div className="exp-item" style={{
         marginBottom: '30px',
         position: 'relative',
@@ -928,9 +1004,14 @@ const ExpItem = ({ role, company, date, children, color, theme }) => (
         borderLeft: `2px solid ${theme.accent}20`,
         transition: 'all 0.5s ease'
     }}>
-        <div style={{ position: 'absolute', left: '-6px', top: '0', width: '10px', height: '10px', borderRadius: '50%', background: color, boxShadow: `0 0 10px ${color}` }}></div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', marginBottom: '8px' }}>
-            <span style={{ fontSize: '18px', fontWeight: 'bold', color: theme.text }}>{role}</span>
+        <div style={{ position: 'absolute', left: '-6px', top: '0', width: '10px', height: '10px', borderRadius: '50%', background: color, boxShadow: `0 0 10px ${color}`, animation: current ? 'pulse-soft 2s ease-in-out infinite' : 'none' }}></div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
+            <span style={{ fontSize: '18px', fontWeight: 'bold', color: theme.text, display: 'inline-flex', alignItems: 'center', gap: '9px' }}>
+                {role}
+                {current && (
+                    <span style={{ fontSize: '10px', fontWeight: 800, letterSpacing: '0.6px', color: '#2ecc71', background: 'rgba(46,204,113,0.14)', border: '1px solid rgba(46,204,113,0.4)', padding: '2px 8px', borderRadius: '20px' }}>● NOW</span>
+                )}
+            </span>
             <span style={{ fontSize: '12px', color: '#aaa', background: `${theme.accent}10`, padding: '4px 10px', borderRadius: '20px', border: `1px solid ${theme.accent}20` }}>{date}</span>
         </div>
         <div style={{ fontSize: '15px', color: color, marginBottom: '12px', fontWeight: '600' }}>{company}</div>

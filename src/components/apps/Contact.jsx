@@ -1,249 +1,315 @@
 import React, { useState } from 'react';
+import { useOS } from '../../context/OSContext';
+
+const CHANNELS = [
+  {
+    icon: '📧',
+    label: 'Email',
+    value: 'contact@abhinavsharma.cc',
+    href: 'mailto:contact@abhinavsharma.cc',
+    copyVal: 'contact@abhinavsharma.cc',
+    color: '#e74c3c',
+    preferred: true,
+  },
+  {
+    icon: '💼',
+    label: 'LinkedIn',
+    value: 'linkedin.com/in/abhinav431',
+    href: 'https://linkedin.com/in/abhinav431',
+    copyVal: 'https://linkedin.com/in/abhinav431',
+    color: '#0a66c2',
+  },
+  {
+    icon: '🐙',
+    label: 'GitHub',
+    value: 'github.com/abhinav52-sh',
+    href: 'https://github.com/abhinav52-sh',
+    copyVal: 'https://github.com/abhinav52-sh',
+    color: '#aaa',
+  },
+  {
+    icon: '📱',
+    label: 'Phone',
+    value: '+61 414 351 888',
+    href: 'tel:+61414351888',
+    copyVal: '+61414351888',
+    color: '#2ecc71',
+  },
+];
 
 const Contact = () => {
+  const { notify } = useOS();
   const [copied, setCopied] = useState(null);
+  const [form, setForm] = useState({ name: '', message: '' });
+  const [sent, setSent] = useState(false);
 
-  const handleCopy = async (text, label) => {
+  const copy = async (val, label) => {
     try {
-      await navigator.clipboard.writeText(text);
-      setCopied(label);
-      setTimeout(() => setCopied(null), 2000);
-    } catch (err) {
-      console.error('Failed to copy:', err);
-      // Fallback for older browsers
-      const textArea = document.createElement("textarea");
-      textArea.value = text;
-      document.body.appendChild(textArea);
-      textArea.select();
-      try {
-        document.execCommand('copy');
-        setCopied(label);
-        setTimeout(() => setCopied(null), 2000);
-      } catch (err) {
-        console.error('Fallback copy failed', err);
-      }
-      document.body.removeChild(textArea);
+      await navigator.clipboard.writeText(val);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = val;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
     }
+    setCopied(label);
+    notify(`${label} copied to clipboard`, '📋');
+    setTimeout(() => setCopied(null), 2000);
+  };
+
+  const handleSend = () => {
+    if (!form.message.trim()) return;
+    const sub = encodeURIComponent(`Hello from ${form.name || 'your portfolio visitor'}`);
+    const body = encodeURIComponent(
+      form.name
+        ? `Hi Abhinav,\n\n${form.message}\n\n— ${form.name}`
+        : form.message
+    );
+    window.open(`mailto:contact@abhinavsharma.cc?subject=${sub}&body=${body}`, '_self');
+    setSent(true);
+    setTimeout(() => { setSent(false); setForm({ name: '', message: '' }); }, 3000);
   };
 
   return (
     <div style={{
       height: '100%',
-      display: 'flex',
-      flexDirection: 'column',
-      background: 'var(--os-theme-bg, linear-gradient(135deg, #1a1a2e 0%, #16213e 100%))',
+      overflowY: 'auto',
+      background: 'var(--os-theme-bg, #0d0d14)',
       color: 'var(--os-theme-text, #fff)',
-      position: 'relative',
-      overflow: 'hidden',
-      transition: 'background 0.5s ease, color 0.5s ease'
+      fontFamily: 'inherit',
     }}>
 
-      {/* Decorative Background Elements */}
+      {/* ── Header ─────────────────────────────── */}
       <div style={{
-        position: 'absolute',
-        top: '-50px',
-        right: '-50px',
-        width: '200px',
-        height: '200px',
-        background: 'radial-gradient(circle, var(--os-theme-accent, #3daee9)33 0%, rgba(0,0,0,0) 70%)',
-        borderRadius: '50%',
-        pointerEvents: 'none'
-      }} />
-      <div style={{
-        position: 'absolute',
-        bottom: '-30px',
-        left: '-30px',
-        width: '150px',
-        height: '150px',
-        background: 'radial-gradient(circle, rgba(46, 204, 113, 0.15) 0%, rgba(0,0,0,0) 70%)',
-        borderRadius: '50%',
-        pointerEvents: 'none'
-      }} />
+        padding: '24px 22px 18px',
+        background: 'linear-gradient(135deg, color-mix(in srgb, var(--os-theme-accent, #3daee9) 8%, transparent) 0%, transparent 60%)',
+        borderBottom: '1px solid rgba(255,255,255,0.07)',
+        position: 'relative',
+        overflow: 'hidden',
+      }}>
+        {/* Decorative orb */}
+        <div style={{
+          position: 'absolute', top: -50, right: -50, width: 180, height: 180, borderRadius: '50%',
+          background: 'radial-gradient(circle, color-mix(in srgb, var(--os-theme-accent, #3daee9) 10%, transparent), transparent 70%)',
+          pointerEvents: 'none',
+        }} />
 
-      <div style={{ padding: '30px', zIndex: 1, height: '100%', overflowY: 'auto' }}>
-        {/* Header */}
-        <div style={{ textAlign: 'center', marginBottom: '40px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '15px', position: 'relative' }}>
           <div style={{
-            width: '90px',
-            height: '90px',
-            background: 'linear-gradient(135deg, var(--os-theme-accent, #3daee9), #2ecc71)',
-            borderRadius: '50%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            margin: '0 auto 20px auto',
-            boxShadow: '0 10px 25px rgba(61, 174, 233, 0.4)',
-            animation: 'float 6s ease-in-out infinite'
-          }}>
-            <span style={{ fontSize: '54px', display: 'inline-block', transform: 'scale(2.5)' }}>📬</span>
+            width: '54px', height: '54px', borderRadius: '14px', flexShrink: 0,
+            background: 'linear-gradient(135deg, var(--os-theme-accent, #3daee9) 0%, #2ecc71 100%)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: '26px', boxShadow: '0 6px 18px rgba(61,174,233,0.3)',
+          }}>📬</div>
+          <div>
+            <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>Get In Touch</h2>
+            <p style={{ margin: '3px 0 0 0', fontSize: '12px', color: '#777' }}>
+              Abhinav Sharma · Melbourne, Australia · UTC+10
+            </p>
           </div>
-          <h2 style={{
-            margin: 0,
-            fontSize: '28px',
-            fontWeight: '800',
-            background: 'linear-gradient(to right, #fff, #ccc)',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent'
-          }}>Get In Touch</h2>
-          <p style={{ color: '#aab', margin: '10px 0 0 0', fontSize: '14px', lineHeight: '1.5' }}>
-            I am available for full-stack & embedded projects.<br />Let's build something amazing together!
-          </p>
         </div>
 
-        {/* Contact List */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '15px', maxWidth: '400px', margin: '0 auto', width: '100%' }}>
-
-          <ContactRow
-            icon="📧"
-            label="Email"
-            value="abhinav.as431@gmail.com"
-            action={() => window.open('mailto:abhinav.as431@gmail.com')}
-            onCopy={() => handleCopy('abhinav.as431@gmail.com', 'Email')}
-            color="#e74c3c"
-          />
-
-          <ContactRow
-            icon="📱"
-            label="Phone"
-            value="+61 414 351 888"
-            action={() => window.open('tel:+61414351888')}
-            onCopy={() => handleCopy('+61414351888', 'Phone')}
-            color="#2ecc71"
-          />
-
-          <ContactRow
-            icon="💼"
-            label="LinkedIn"
-            value="linkedin.com/in/abhinav431"
-            action={() => window.open('https://linkedin.com/in/abhinav431', '_blank')}
-            onCopy={() => handleCopy('linkedin.com/in/abhinav431', 'LinkedIn')}
-            isLink
-            color="#0077b5"
-          />
-
-          <ContactRow
-            icon="🛠️"
-            label="GitHub"
-            value="github.com/abhinav52-sh/"
-            action={() => window.open('https://github.com/abhinav52-sh/', '_blank')}
-            onCopy={() => handleCopy('github.com/abhinav52-sh/', 'GitHub')}
-            isLink
-            color="#0077b5"
-          />
-
-          <ContactRow
-            icon="📍"
-            label="Location"
-            value="Melbourne, Australia"
-            noAction
-            color="#f1c40f"
-          />
-
+        {/* Availability pill */}
+        <div style={{
+          display: 'inline-flex', alignItems: 'center', gap: '7px', marginTop: '14px',
+          background: 'rgba(46,204,113,0.1)', border: '1px solid rgba(46,204,113,0.2)',
+          borderRadius: '20px', padding: '5px 13px', fontSize: '12px', color: '#2ecc71', fontWeight: 600,
+        }}>
+          <span style={{
+            width: '7px', height: '7px', borderRadius: '50%', background: '#2ecc71',
+            display: 'inline-block', boxShadow: '0 0 6px #2ecc71aa',
+            animation: 'pulse-dot 2s ease-in-out infinite',
+          }} />
+          RA in IoT Security · open to graduate &amp; research roles
         </div>
       </div>
 
-      {/* Toast Notification for Copy */}
-      <div style={{
-        position: 'absolute',
-        bottom: '30px',
-        left: '50%',
-        transform: `translateX(-50%) translateY(${copied ? '0' : '100px'})`,
-        background: 'rgba(46, 204, 113, 0.9)',
-        color: '#fff',
-        padding: '10px 20px',
-        borderRadius: '30px',
-        fontSize: '14px',
-        fontWeight: '600',
-        boxShadow: '0 5px 20px rgba(0,0,0,0.3)',
-        transition: 'transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.4s',
-        opacity: copied ? 1 : 0,
-        display: 'flex',
-        alignItems: 'center',
-        gap: '8px',
-        backdropFilter: 'blur(5px)',
-        zIndex: 10
-      }}>
-        <span>✅</span> {copied} copied to clipboard!
+      <div style={{ padding: '18px 20px 24px' }}>
+
+        {/* ── Contact Channels ───────────────────── */}
+        <div style={{ fontSize: '10px', color: '#555', fontWeight: 700, letterSpacing: '1px', marginBottom: '10px' }}>
+          CONTACT CHANNELS
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', marginBottom: '22px' }}>
+          {CHANNELS.map(({ icon, label, value, href, copyVal, color, preferred }) => (
+            <ChannelRow
+              key={label}
+              icon={icon}
+              label={label}
+              value={value}
+              href={href}
+              color={color}
+              preferred={preferred}
+              isCopied={copied === label}
+              onCopy={() => copy(copyVal, label)}
+            />
+          ))}
+        </div>
+
+        {/* ── Quick Message ──────────────────────── */}
+        <div style={{ fontSize: '10px', color: '#555', fontWeight: 700, letterSpacing: '1px', marginBottom: '10px' }}>
+          SEND A QUICK MESSAGE
+        </div>
+
+        <div style={{
+          background: 'rgba(255,255,255,0.03)',
+          border: '1px solid rgba(255,255,255,0.07)',
+          borderRadius: '14px',
+          padding: '16px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '10px',
+        }}>
+          <FocusInput
+            placeholder="Your name (optional)"
+            value={form.name}
+            onChange={v => setForm(f => ({ ...f, name: v }))}
+          />
+          <FocusTextarea
+            placeholder="Your message…"
+            value={form.message}
+            onChange={v => setForm(f => ({ ...f, message: v }))}
+          />
+          <button
+            onClick={handleSend}
+            disabled={!form.message.trim() || sent}
+            style={{
+              padding: '11px', borderRadius: '10px', border: 'none',
+              cursor: form.message.trim() && !sent ? 'pointer' : 'not-allowed',
+              background: sent
+                ? 'rgba(46,204,113,0.15)'
+                : 'var(--os-theme-accent, #3daee9)',
+              color: sent ? '#2ecc71' : '#fff',
+              fontSize: '13px', fontWeight: 700,
+              opacity: form.message.trim() ? 1 : 0.45,
+              transition: 'all 0.2s',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
+            }}
+          >
+            {sent ? '✓ Opening mail client…' : '✉  Send via Email'}
+          </button>
+          <p style={{ margin: 0, fontSize: '11px', color: '#444', textAlign: 'center' }}>
+            Opens your default mail app with the message pre-filled
+          </p>
+        </div>
       </div>
 
       <style>{`
-        @keyframes float {
-          0% { transform: translateY(0px); }
-          50% { transform: translateY(-10px); }
-          100% { transform: translateY(0px); }
+        @keyframes pulse-dot {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.4; }
         }
       `}</style>
     </div>
   );
 };
 
-const ContactRow = ({ icon, label, value, action, onCopy, isLink, noAction, color }) => {
-  const [isHovered, setIsHovered] = useState(false);
+/* ── Sub-components ──────────────────────────── */
+
+const ChannelRow = ({ icon, label, value, href, color, preferred, isCopied, onCopy }) => {
+  const [hov, setHov] = useState(false);
 
   return (
     <div
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
+      onMouseEnter={() => setHov(true)}
+      onMouseLeave={() => setHov(false)}
       style={{
-        display: 'flex',
-        alignItems: 'center',
-        background: isHovered ? 'var(--os-theme-accent, #3daee9)20' : 'var(--os-theme-card-bg, rgba(255,255,255,0.05))',
-        padding: '15px',
-        borderRadius: '16px',
-        border: '1px solid rgba(255,255,255,0.05)',
-        transition: 'all 0.3s ease',
-        transform: isHovered ? 'translateY(-2px) scale(1.02)' : 'none',
-        boxShadow: isHovered ? `0 5px 15px rgba(0,0,0,0.2)` : 'none',
-        cursor: noAction ? 'default' : 'pointer'
+        display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px',
+        background: hov ? `${color}0f` : 'rgba(255,255,255,0.03)',
+        borderRadius: '11px',
+        border: `1px solid ${hov ? `${color}30` : 'rgba(255,255,255,0.06)'}`,
+        transition: 'all 0.18s',
       }}
     >
       <div style={{
-        fontSize: '24px',
-        marginRight: '15px',
-        width: '40px',
-        height: '40px',
-        background: `rgba(255,255,255,0.1)`,
-        borderRadius: '10px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        color: color || '#fff'
-      }}>
-        {icon}
-      </div>
-      <div style={{ flexGrow: 1 }} onClick={!noAction ? action : undefined}>
-        <div style={{ fontSize: '11px', color: '#889', textTransform: 'uppercase', fontWeight: '700', letterSpacing: '0.5px', marginBottom: '2px' }}>{label}</div>
-        <div
-          style={{
-            fontSize: '15px',
-            color: isLink ? 'var(--os-theme-accent, #3daee9)' : 'var(--os-theme-text, #fff)',
-            textDecoration: isLink && isHovered ? 'underline' : 'none',
-            fontWeight: '500'
-          }}
-        >
+        width: '36px', height: '36px', borderRadius: '10px', flexShrink: 0,
+        background: `${color}18`, border: `1px solid ${color}25`,
+        display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '17px',
+      }}>{icon}</div>
+
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <span style={{ fontSize: '10px', color: '#555', fontWeight: 700, letterSpacing: '0.5px' }}>{label.toUpperCase()}</span>
+          {preferred && (
+            <span style={{ fontSize: '9px', background: 'rgba(46,204,113,0.15)', color: '#2ecc71', borderRadius: '4px', padding: '1px 5px', fontWeight: 700 }}>PREFERRED</span>
+          )}
+        </div>
+        <div style={{ fontSize: '13px', color: '#ccc', marginTop: '1px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {value}
         </div>
       </div>
-      {onCopy && (
-        <div
-          onClick={(e) => {
-            e.stopPropagation();
-            onCopy();
-          }}
-          style={{
-            padding: '10px',
-            cursor: 'pointer',
-            color: isHovered ? '#fff' : '#666',
-            borderRadius: '8px',
-            transition: '0.2s',
-            background: isHovered ? 'rgba(255,255,255,0.1)' : 'transparent'
-          }}
-          title="Copy to clipboard"
-        >
-          📋
-        </div>
-      )}
+
+      <div style={{ display: 'flex', gap: '5px', flexShrink: 0 }}>
+        <IconBtn onClick={onCopy} title="Copy" active={isCopied} color={isCopied ? '#2ecc71' : '#666'}>
+          {isCopied ? '✓' : '⎘'}
+        </IconBtn>
+        <IconBtn onClick={() => window.open(href, '_blank', 'noopener,noreferrer')} title="Open">
+          ↗
+        </IconBtn>
+      </div>
     </div>
+  );
+};
+
+const IconBtn = ({ onClick, title, children, active, color }) => {
+  const [hov, setHov] = useState(false);
+  return (
+    <button
+      onClick={onClick}
+      title={title}
+      onMouseEnter={() => setHov(true)}
+      onMouseLeave={() => setHov(false)}
+      style={{
+        width: '30px', height: '30px', borderRadius: '8px', border: 'none', cursor: 'pointer',
+        background: hov || active ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.06)',
+        color: color || (hov ? '#ddd' : '#777'),
+        fontSize: '13px', transition: 'all 0.15s', fontFamily: 'inherit',
+      }}
+    >{children}</button>
+  );
+};
+
+const FocusInput = ({ placeholder, value, onChange }) => {
+  const [foc, setFoc] = useState(false);
+  return (
+    <input
+      type="text"
+      placeholder={placeholder}
+      value={value}
+      onChange={e => onChange(e.target.value)}
+      onFocus={() => setFoc(true)}
+      onBlur={() => setFoc(false)}
+      style={{
+        background: 'rgba(255,255,255,0.05)',
+        border: `1px solid ${foc ? 'var(--os-theme-accent, #3daee9)' : 'rgba(255,255,255,0.09)'}`,
+        borderRadius: '9px', padding: '9px 13px', color: '#fff', fontSize: '13px', outline: 'none',
+        transition: 'border-color 0.2s', width: '100%', boxSizing: 'border-box', fontFamily: 'inherit',
+      }}
+    />
+  );
+};
+
+const FocusTextarea = ({ placeholder, value, onChange }) => {
+  const [foc, setFoc] = useState(false);
+  return (
+    <textarea
+      placeholder={placeholder}
+      value={value}
+      onChange={e => onChange(e.target.value)}
+      onFocus={() => setFoc(true)}
+      onBlur={() => setFoc(false)}
+      rows={3}
+      style={{
+        background: 'rgba(255,255,255,0.05)',
+        border: `1px solid ${foc ? 'var(--os-theme-accent, #3daee9)' : 'rgba(255,255,255,0.09)'}`,
+        borderRadius: '9px', padding: '9px 13px', color: '#fff', fontSize: '13px', outline: 'none',
+        resize: 'vertical', minHeight: '72px', fontFamily: 'inherit', transition: 'border-color 0.2s',
+        width: '100%', boxSizing: 'border-box',
+      }}
+    />
   );
 };
 

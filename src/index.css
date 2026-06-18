@@ -75,30 +75,221 @@ body {
   animation: iconBounce 0.6s ease, iconGlow 1.5s ease infinite;
 }
 
-/* Retro Mode (Windows 95/98) */
+/* ==============================
+   RETRO MODE — Windows 95/98
+   ============================== */
 .retro-mode {
   --accent: #008080;
-  --glass-bg: rgba(192, 192, 192, 0.95);
-  --glass-border: #000000;
+  --glass-bg: #c0c0c0;
+  --glass-border: #808080;
   --radius: 0px;
 }
 
+.retro-mode,
+.retro-mode * {
+  font-family: 'Tahoma', 'MS Sans Serif', sans-serif !important;
+}
+
+/* Desktop */
 .retro-mode body {
   background: #008080 !important;
 }
 
-.retro-mode button,
-.retro-mode .window-title-bar {
+/* Window frame */
+.retro-mode .window {
+  background: #c0c0c0 !important;
+  border: 2px solid !important;
+  border-color: #ffffff #808080 #808080 #ffffff !important;
+  box-shadow: 1px 1px 0 #000000, 2px 2px 0 rgba(0,0,0,0.3) !important;
+  backdrop-filter: none !important;
   border-radius: 0 !important;
-  box-shadow: inset -1px -1px 0px black, inset 1px 1px 0px white !important;
 }
 
+/* Title bar */
+.retro-mode .win-header {
+  background: linear-gradient(90deg, #000080 0%, #1084d0 100%) !important;
+  border-bottom: 1px solid #808080 !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  max-height: 22px !important;
+  padding: 0 4px 0 6px !important;
+  border-radius: 0 !important;
+  backdrop-filter: none !important;
+  transition: none !important;
+}
+
+.retro-mode .win-header > div:first-child {
+  color: #ffffff !important;
+  font-size: 11px !important;
+  font-weight: bold !important;
+  text-shadow: none !important;
+  transition: none !important;
+}
+
+/* Title bar control buttons */
+.retro-mode .win-controls {
+  gap: 2px !important;
+}
+
+.retro-mode .win-controls div {
+  width: 16px !important;
+  height: 14px !important;
+  background: #c0c0c0 !important;
+  border-top: 1px solid #ffffff !important;
+  border-left: 1px solid #ffffff !important;
+  border-right: 1px solid #000000 !important;
+  border-bottom: 1px solid #000000 !important;
+  border-radius: 0 !important;
+  color: #000 !important;
+}
+
+.retro-mode .win-controls div:hover {
+  background: #d4d0c8 !important;
+  color: #000 !important;
+}
+
+.retro-mode .win-controls div:active {
+  border-top-color: #808080 !important;
+  border-left-color: #808080 !important;
+  border-right-color: #ffffff !important;
+  border-bottom-color: #ffffff !important;
+}
+
+.retro-mode .win-controls div svg {
+  stroke: #000000 !important;
+}
+
+/* Window content background */
+.retro-mode .window > div:last-child {
+  background: #c0c0c0 !important;
+  color: #000000 !important;
+}
+
+/* General buttons */
+.retro-mode button {
+  background: #c0c0c0 !important;
+  color: #000000 !important;
+  border-top: 1px solid #ffffff !important;
+  border-left: 1px solid #ffffff !important;
+  border-right: 1px solid #000000 !important;
+  border-bottom: 1px solid #000000 !important;
+  border-radius: 0 !important;
+  box-shadow: inset 1px 1px 0 rgba(255,255,255,0.5) !important;
+  transition: none !important;
+}
+
+.retro-mode button:active {
+  border-top-color: #808080 !important;
+  border-left-color: #808080 !important;
+  border-right-color: #ffffff !important;
+  border-bottom-color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+/* Inputs */
 .retro-mode input,
 .retro-mode textarea,
 .retro-mode select {
+  background: #ffffff !important;
+  color: #000000 !important;
+  border: none !important;
+  border-top: 1px solid #808080 !important;
+  border-left: 1px solid #808080 !important;
+  border-right: 1px solid #ffffff !important;
+  border-bottom: 1px solid #ffffff !important;
   border-radius: 0 !important;
-  border: 1px solid #000 !important;
-  box-shadow: inset -1px -1px 0px white, inset 1px 1px 0px black !important;
+  box-shadow: none !important;
+}
+
+/* Taskbar */
+.retro-mode [data-context="taskbar"] {
+  background: #c0c0c0 !important;
+  border: none !important;
+  border-top: 2px solid #ffffff !important;
+  border-radius: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  transform: none !important;
+  width: auto !important;
+}
+
+/* Start button in retro */
+.retro-mode [data-context="taskbar"] svg {
+  fill: #000000 !important;
+}
+
+/* Taskbar task buttons */
+.retro-mode [data-context="taskbar"] > div > div {
+  background: #c0c0c0 !important;
+  border-top: 1px solid #ffffff !important;
+  border-left: 1px solid #ffffff !important;
+  border-right: 1px solid #808080 !important;
+  border-bottom: 1px solid #808080 !important;
+  border-radius: 0 !important;
+  color: #000 !important;
+}
+
+/* Start Menu */
+.retro-mode .start-menu-container {
+  background: #c0c0c0 !important;
+  border: 2px solid !important;
+  border-color: #ffffff #808080 #808080 #ffffff !important;
+  border-radius: 0 !important;
+  backdrop-filter: none !important;
+  box-shadow: 2px 2px 0 #000000 !important;
+}
+
+.retro-mode .start-menu-item:hover {
+  background: #000080 !important;
+  color: #ffffff !important;
+}
+
+/* Calendar */
+.retro-mode .calendar-widget {
+  background: #c0c0c0 !important;
+  border: 2px solid !important;
+  border-color: #ffffff #808080 #808080 #ffffff !important;
+  border-radius: 0 !important;
+  backdrop-filter: none !important;
+  box-shadow: 2px 2px 0 #000000 !important;
+}
+
+.retro-mode .cal-day.today {
+  background: #000080 !important;
+  box-shadow: none !important;
+}
+
+.retro-mode .cal-nav-btn {
+  background: #c0c0c0 !important;
+  border-top: 1px solid #ffffff !important;
+  border-left: 1px solid #ffffff !important;
+  border-right: 1px solid #808080 !important;
+  border-bottom: 1px solid #808080 !important;
+  color: #000 !important;
+  border-radius: 0 !important;
+}
+
+/* Scrollbar in retro */
+.retro-mode ::-webkit-scrollbar { width: 16px; }
+.retro-mode ::-webkit-scrollbar-track { background: #c0c0c0; border-left: 1px solid #808080; }
+.retro-mode ::-webkit-scrollbar-thumb {
+  background: #c0c0c0 !important;
+  border-top: 1px solid #ffffff !important;
+  border-left: 1px solid #ffffff !important;
+  border-right: 1px solid #000000 !important;
+  border-bottom: 1px solid #000000 !important;
+  border-radius: 0 !important;
+}
+.retro-mode ::-webkit-scrollbar-button {
+  background: #c0c0c0;
+  border-top: 1px solid #ffffff;
+  border-left: 1px solid #ffffff;
+  border-right: 1px solid #808080;
+  border-bottom: 1px solid #808080;
+  height: 16px;
 }
 
 /* Font Size Application */
@@ -154,12 +345,12 @@ h3 {
 
 @keyframes windowClose {
   0% {
-    transform: scale(1) rotateZ(0deg);
+    transform: scale(1);
     opacity: 1;
   }
 
   100% {
-    transform: scale(0.5) rotateZ(10deg);
+    transform: scale(0.88) translateY(8px);
     opacity: 0;
   }
 }
@@ -225,31 +416,16 @@ ul {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #444;
+  background: var(--os-theme-text-secondary, #444);
   border-radius: 4px;
+  opacity: 0.6;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #555;
+  background: var(--os-theme-accent, #555);
 }
 
 /* --- ANIMATIONS --- */
-@keyframes popIn {
-  0% {
-    opacity: 0;
-    transform: scale(0.9) translateY(20px);
-  }
-
-  100% {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-}
-
-.window-opening {
-  animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
 @keyframes slideUp {
   0% {
     opacity: 0;
@@ -394,7 +570,7 @@ ul {
   position: absolute;
   left: 0;
   top: 0;
-  color: #666;
+  color: var(--os-theme-text-secondary, #666);
   pointer-events: none;
   z-index: 1;
   white-space: pre;
@@ -405,8 +581,8 @@ ul {
 
 .autocomplete-menu {
   position: absolute;
-  background: #252526;
-  border: 1px solid #454545;
+  background: var(--os-theme-card-bg, #252526);
+  border: 1px solid var(--os-theme-card-border, #454545);
   border-radius: 4px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
   z-index: 10;
@@ -422,13 +598,13 @@ ul {
   cursor: pointer;
   display: flex;
   justify-content: space-between;
-  color: #ccc;
+  color: var(--os-theme-text, #ccc);
 }
 
 .suggestion-item:hover,
 .suggestion-item.active {
-  background: #094771;
-  color: #fff;
+  background: var(--os-theme-accent-soft, #094771);
+  color: var(--os-theme-text, #fff);
 }
 
 .type-hint {
