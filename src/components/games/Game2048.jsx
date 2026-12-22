@@ -1,287 +1,150 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
+import { swipeHandlers } from '../../utils/swipe';
+import { GameFrame, GameButton, GameOverlay } from './GameParts';
+import { safeGet, safeSet, useFitCells, useGameKeys, ARROWS } from './gameKit';
+
+const SIZE = 4;
 
 function canMove(grid) {
-  // Check for empty cells
-  for (let i = 0; i < 4; i++) {
-    for (let j = 0; j < 4; j++) {
+  for (let i = 0; i < SIZE; i++) {
+    for (let j = 0; j < SIZE; j++) {
       if (grid[i][j] === 0) return true;
+      if (j < SIZE - 1 && grid[i][j] === grid[i][j + 1]) return true;
+      if (i < SIZE - 1 && grid[i][j] === grid[i + 1][j]) return true;
     }
   }
-
-  // Check for adjacent equal tiles
-  for (let i = 0; i < 4; i++) {
-    for (let j = 0; j < 4; j++) {
-      if (j < 3 && grid[i][j] === grid[i][j + 1]) return true;
-      if (i < 3 && grid[i][j] === grid[i + 1][j]) return true;
-    }
-  }
-
   return false;
 }
 
+function addNewTile(grid) {
+  const emptyCells = [];
+  for (let i = 0; i < SIZE; i++) {
+    for (let j = 0; j < SIZE; j++) {
+      if (grid[i][j] === 0) emptyCells.push({ i, j });
+    }
+  }
+  if (emptyCells.length > 0) {
+    const { i, j } = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+    grid[i][j] = Math.random() < 0.9 ? 2 : 4;
+  }
+}
+
+function initializeGrid() {
+  const newGrid = Array(SIZE).fill(null).map(() => Array(SIZE).fill(0));
+  addNewTile(newGrid);
+  addNewTile(newGrid);
+  return newGrid;
+}
+
 const Game2048 = () => {
-  const [grid, setGrid] = useState([]);
+  const rootRef = useRef(null);
+  const [stageRef, cell] = useFitCells(SIZE, SIZE, { max: 120, min: 52, extra: 8 });
+  // The board exists from the first render, so there is never an empty window.
+  const [grid, setGrid] = useState(initializeGrid);
   const [score, setScore] = useState(0);
-  const [highScore, setHighScore] = useState(() => {
-    return parseInt(localStorage.getItem('2048HighScore') || '0');
-  });
-  const [gameState, setGameState] = useState('ready'); // 'ready', 'playing', 'won', 'lost'
-  const [hasWon, setHasWon] = useState(false);
-
-  const initializeGrid = () => {
-    const newGrid = Array(4).fill(null).map(() => Array(4).fill(0));
-    addNewTile(newGrid);
-    addNewTile(newGrid);
-    return newGrid;
-  };
-
-  const addNewTile = (grid) => {
-    const emptyCells = [];
-    for (let i = 0; i < 4; i++) {
-      for (let j = 0; j < 4; j++) {
-        if (grid[i][j] === 0) emptyCells.push({ i, j });
-      }
-    }
-    if (emptyCells.length > 0) {
-      const { i, j } = emptyCells[Math.floor(Math.random() * emptyCells.length)];
-      grid[i][j] = Math.random() < 0.9 ? 2 : 4;
-    }
-  };
+  const [highScore, setHighScore] = useState(() => parseInt(safeGet('2048HighScore', '0'), 10) || 0);
+  const [gameState, setGameState] = useState('playing'); // 'playing', 'won', 'lost'
 
   const startGame = () => {
     setGrid(initializeGrid());
     setScore(0);
     setGameState('playing');
-    setHasWon(false);
   };
 
   const move = useCallback((direction) => {
     if (gameState !== 'playing') return;
 
-    const newGrid = grid.map(row => [...row]);
     let moved = false;
     let newScore = score;
+    let reached2048 = false;
 
     const moveLeft = (row) => {
       const filtered = row.filter(val => val !== 0);
       const merged = [];
       let skip = false;
-
       for (let i = 0; i < filtered.length; i++) {
-        if (skip) {
-          skip = false;
-          continue;
-        }
+        if (skip) { skip = false; continue; }
         if (i < filtered.length - 1 && filtered[i] === filtered[i + 1]) {
           merged.push(filtered[i] * 2);
           newScore += filtered[i] * 2;
           skip = true;
-          moved = true;
-
-          // Check for win
-          if (filtered[i] * 2 === 2048 && !hasWon) {
-            setHasWon(true);
-            setGameState('won');
-          }
+          if (filtered[i] * 2 === 2048) reached2048 = true;
         } else {
           merged.push(filtered[i]);
         }
       }
-
-      while (merged.length < 4) merged.push(0);
+      while (merged.length < SIZE) merged.push(0);
       return merged;
     };
 
-    const rotate = (grid) => {
-      const rotated = Array(4).fill(null).map(() => Array(4).fill(0));
-      for (let i = 0; i < 4; i++) {
-        for (let j = 0; j < 4; j++) {
-          rotated[j][3 - i] = grid[i][j];
-        }
+    const rotate = (g) => {
+      const rotated = Array(SIZE).fill(null).map(() => Array(SIZE).fill(0));
+      for (let i = 0; i < SIZE; i++) {
+        for (let j = 0; j < SIZE; j++) rotated[j][SIZE - 1 - i] = g[i][j];
       }
       return rotated;
     };
 
-    let workingGrid = newGrid;
-
-    // Rotate grid to make all moves equivalent to left
-    if (direction === 'up') {
-      workingGrid = rotate(rotate(rotate(workingGrid)));
-    } else if (direction === 'right') {
-      workingGrid = rotate(rotate(workingGrid));
-    } else if (direction === 'down') {
-      workingGrid = rotate(workingGrid);
-    }
-
-    // Move left
-    const movedGrid = workingGrid.map(row => {
+    // Rotate so every direction becomes a move to the left, then rotate back.
+    const turns = { left: 0, down: 1, right: 2, up: 3 }[direction];
+    let working = grid.map(row => [...row]);
+    for (let k = 0; k < turns; k++) working = rotate(working);
+    working = working.map(row => {
       const newRow = moveLeft(row);
-      if (JSON.stringify(newRow) !== JSON.stringify(row)) moved = true;
+      if (newRow.some((v, i) => v !== row[i])) moved = true;
       return newRow;
     });
+    for (let k = 0; k < (4 - turns) % 4; k++) working = rotate(working);
 
-    // Rotate back
-    if (direction === 'up') {
-      workingGrid = rotate(movedGrid);
-    } else if (direction === 'right') {
-      workingGrid = rotate(rotate(movedGrid));
-    } else if (direction === 'down') {
-      workingGrid = rotate(rotate(rotate(movedGrid)));
-    } else {
-      workingGrid = movedGrid;
+    if (!moved) return;
+    addNewTile(working);
+    setGrid(working);
+    setScore(newScore);
+    if (newScore > highScore) {
+      setHighScore(newScore);
+      safeSet('2048HighScore', String(newScore));
     }
+    if (reached2048) setGameState('won');
+    else if (!canMove(working)) setGameState('lost');
+  }, [grid, score, gameState, highScore]);
 
-    if (moved) {
-      addNewTile(workingGrid);
-      setGrid(workingGrid);
-      setScore(newScore);
+  useGameKeys('game_2048', rootRef, (e) => {
+    const dir = ARROWS[e.key];
+    if (dir) { e.preventDefault(); move(dir); } else if (e.key === 'Enter' && gameState !== 'playing') { e.preventDefault(); startGame(); }
+  });
 
-      if (newScore > highScore) {
-        setHighScore(newScore);
-        localStorage.setItem('2048HighScore', newScore.toString());
-      }
-
-      // Check if game is lost
-      if (!canMove(workingGrid)) {
-        setGameState('lost');
-      }
-    }
-  }, [grid, score, gameState, hasWon, highScore]);
-
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (gameState !== 'playing') return;
-
-      e.preventDefault();
-      const key = e.key;
-
-      if (key === 'ArrowLeft') move('left');
-      else if (key === 'ArrowRight') move('right');
-      else if (key === 'ArrowUp') move('up');
-      else if (key === 'ArrowDown') move('down');
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [move, gameState]);
-
-  const getTileColor = (value) => {
-    const colors = {
-      0: '#cdc1b4',
-      2: '#eee4da',
-      4: '#ede0c8',
-      8: '#f2b179',
-      16: '#f59563',
-      32: '#f67c5f',
-      64: '#f65e3b',
-      128: '#edcf72',
-      256: '#edcc61',
-      512: '#edc850',
-      1024: '#edc53f',
-      2048: '#edc22e',
-    };
-    return colors[value] || '#3c3a32';
-  };
-
-  const getTileTextColor = (value) => {
-    return value <= 4 ? '#776e65' : '#f9f6f2';
-  };
+  const side = cell * SIZE;
+  const fontFor = (v) => Math.round(cell * (v >= 1000 ? 0.27 : v >= 100 ? 0.33 : 0.4));
 
   return (
-    <div style={{
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      padding: '20px',
-      background: 'transparent',
-      height: '100%',
-      color: 'var(--os-theme-text)'
-    }}>
-      <div style={{
-        marginBottom: '20px',
-        display: 'flex',
-        gap: '30px',
-        fontSize: '16px',
-        fontWeight: 'bold'
-      }}>
-        <div>Score: <span style={{ color: 'var(--os-theme-accent)' }}>{score}</span></div>
-        <div>Best: <span style={{ color: '#f1c40f' }}>{highScore}</span></div>
-      </div>
-
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(4, 80px)',
-        gridTemplateRows: 'repeat(4, 80px)',
-        gap: '10px',
-        background: 'var(--os-theme-card-bg)',
-        padding: '10px',
-        borderRadius: '8px',
-        marginBottom: '20px'
-      }}>
-        {grid.length > 0 && grid.map((row, i) =>
-          row.map((cell, j) => (
-            <div
-              key={`${i}-${j}`}
-              style={{
-                background: getTileColor(cell),
-                color: getTileTextColor(cell),
-                borderRadius: '4px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: cell >= 1000 ? '24px' : '32px',
-                fontWeight: 'bold',
-                transition: 'all 0.15s ease-in-out'
-              }}
-            >
-              {cell !== 0 ? cell : ''}
+    <GameFrame
+      rootRef={rootRef}
+      className="gm-2048"
+      title="2048"
+      stats={[['Score', score], ['Best', highScore]]}
+      actions={<GameButton icon="restart" onClick={startGame}>New game</GameButton>}
+      stageRef={stageRef}
+      stage={(
+        <div className="gm-board g2-board" style={{ width: side + 8, height: side + 8, padding: 4 }} {...swipeHandlers(move)}
+          role="grid" aria-label={`2048 board, score ${score}`}>
+          {grid.map((row, i) => (
+            <div key={i} role="row" style={{ display: 'contents' }}>
+              {row.map((v, j) => (
+                  <div key={j} role="gridcell" className="g2-cell" aria-label={v ? String(v) : 'empty'}>
+                    {v !== 0 && (
+                      <span key={v} className="g2-tile" data-v={Math.min(v, 2048)} style={{ fontSize: fontFor(v) }}>{v}</span>
+                    )}
+                  </div>
+              ))}
             </div>
-          ))
-        )}
-      </div>
-
-      <div style={{ display: 'flex', gap: '10px', marginBottom: '15px' }}>
-        {gameState === 'ready' && (
-          <button onClick={startGame} style={buttonStyle}>New Game</button>
-        )}
-        {gameState === 'playing' && (
-          <button onClick={startGame} style={buttonStyle}>Restart</button>
-        )}
-        {gameState === 'won' && (
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ color: '#2ecc71', marginBottom: '10px', fontSize: '20px', fontWeight: 'bold' }}>
-              You Win! 🎉
-            </div>
-            <button onClick={startGame} style={buttonStyle}>Play Again</button>
-          </div>
-        )}
-        {gameState === 'lost' && (
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ color: '#e74c3c', marginBottom: '10px', fontSize: '18px', fontWeight: 'bold' }}>
-              Game Over!
-            </div>
-            <button onClick={startGame} style={buttonStyle}>Try Again</button>
-          </div>
-        )}
-      </div>
-
-      <div style={{ fontSize: '12px', color: '#776e65', textAlign: 'center' }}>
-        Use Arrow Keys to move tiles<br />
-        Join tiles to reach 2048!
-      </div>
-    </div>
+          ))}
+          {gameState === 'won' && <GameOverlay title="2048" detail={`You made the tile, score ${score}`} action="Play again" onAction={startGame} />}
+          {gameState === 'lost' && <GameOverlay title="No moves left" detail={`Score ${score}`} action="Play again" onAction={startGame} />}
+        </div>
+      )}
+      hint={{ keys: 'Arrows slide the tiles, equal tiles merge', touch: 'Swipe on the board, equal tiles merge' }}
+    />
   );
-};
-
-const buttonStyle = {
-  padding: '10px 20px',
-  background: 'var(--os-theme-accent)',
-  color: '#fff',
-  border: 'none',
-  borderRadius: '6px',
-  cursor: 'pointer',
-  fontWeight: 'bold',
-  fontSize: '14px'
 };
 
 export default Game2048;

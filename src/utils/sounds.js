@@ -49,6 +49,11 @@ class SystemSounds {
     this.playTone(200, 0.2, 'sawtooth');
   }
 
+  // Soft low thud for desktop icon physics collisions
+  bump() {
+    this.playTone(140 + Math.random() * 40, 0.05, 'triangle');
+  }
+
   setEnabled(enabled) {
     this.enabled = enabled;
   }

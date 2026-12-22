@@ -1,0 +1,22 @@
+/* The Listen tool (ls-). */
+
+.ls-fig { margin-top: 0; }
+.ls-plot { display: flex; height: 220px; }
+.ls-plot .ls-axis { flex: none; width: 44px; height: 100%; overflow: visible; }
+.ls-tick-major { stroke: var(--line-strong); }
+.ls-field {
+  position: relative; flex: 1 1 auto; min-width: 0;
+  border-left: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
+}
+.ls-field .ls-grid { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ls-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ls-idle {
+  position: absolute; left: 20px; right: 20px; top: 65.5%; transform: translateY(-50%);
+  max-width: 34ch;
+  color: var(--muted); font-size: var(--t-small);
+}
+.ls-wall { margin-top: 14px; }
+@container (min-width: 640px) {
+  .ls-plot { height: 280px; }
+}

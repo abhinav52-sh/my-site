@@ -1,0 +1,65 @@
+/* Chirp modem (cm-). */
+
+.cm-form { margin-bottom: 16px; }
+.cm-actions { margin-bottom: 16px; }
+
+/* the frame drawn chirp by chirp */
+.cm-frame { margin-top: 4px; }
+.cm-chirp { fill: none; stroke-width: 2.2; stroke-linecap: round; }
+.cm-chirp--preamble { stroke: var(--muted); }
+.cm-chirp--sync { stroke: var(--c-iot); }
+.cm-chirp--sfd { stroke: var(--text); }
+.cm-chirp--header { stroke: var(--ok); }
+.cm-chirp--payload { stroke: var(--accent); }
+.cm-head { stroke: var(--text); stroke-width: 1; opacity: 0; shape-rendering: crispEdges; }
+
+.cm-legend {
+  display: flex; flex-wrap: wrap; gap: 4px 16px;
+  margin-top: 8px; padding-left: 52px;
+  color: var(--muted); font-size: var(--t-label);
+}
+.cm-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.cm-key { display: inline-block; width: 14px; height: 4px; border-radius: 2px; background: currentColor; }
+.cm-key--preamble { color: var(--muted); }
+.cm-key--sync { color: var(--c-iot); }
+.cm-key--sfd { color: var(--text); }
+.cm-key--header { color: var(--ok); }
+.cm-key--payload { color: var(--accent); }
+
+/* loopback controls */
+.cm-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 14px 0 4px; }
+.cm-slider { display: grid; grid-template-columns: minmax(0, 1fr) 5.5ch; align-items: center; gap: 2px 12px; flex: 1 1 220px; max-width: 340px; }
+.cm-slider .label { grid-column: 1 / -1; }
+.cm-slider input { width: 100%; min-height: 30px; margin: 0; accent-color: var(--accent); }
+.cm-slider output { text-align: right; font-size: var(--t-small); }
+
+/* the two pictures */
+.cm-fig { margin-top: 16px; }
+.cm-plot {
+  position: relative; box-sizing: content-box;
+  border-left: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
+}
+.cm-plot--heard { height: 110px; }
+.cm-plot--dechirp { height: 128px; }   /* one pixel per bin, so thin peaks keep their colour */
+.cm-plot .cm-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cm-canvas--crisp { image-rendering: pixelated; }
+
+.cm-result { margin-top: 18px; }
+.cm-text { font-size: var(--t-body, 0.95rem); overflow-wrap: anywhere; }
+
+/* received messages */
+.cm-log { margin-top: 16px; border-top: 1px solid var(--line); }
+.cm-log li {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 12px;
+  padding: 9px 0; border-bottom: 1px solid var(--line);
+}
+.cm-log time, .cm-log-snr { color: var(--muted); font-size: var(--t-small); }
+.cm-log .cm-log-empty { display: block; color: var(--muted); font-size: var(--t-small); }
+
+@container (min-width: 640px) {
+  .cm-plot--heard { height: 140px; }
+}
+
+
+.sys-note + .cm-actions { margin-top: 14px; }

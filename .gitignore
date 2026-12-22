@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local tool settings and notes
+.claude
+CLAUDE.md
+AGENTS.md
+.env*

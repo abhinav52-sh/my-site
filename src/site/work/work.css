@@ -1,0 +1,214 @@
+/* Longer project pages (WorkPage.jsx). --fig is the page's colour, a step
+   darker on the light scheme so shapes hold against the pale ground. */
+.wp { --fig: var(--c); --dull: color-mix(in oklab, var(--ground-2), var(--muted) 16%); }
+:root[data-theme='light'] .wp { --fig: color-mix(in oklab, var(--c), var(--ink) 5%); }
+
+.wp__head { max-width: calc(var(--max) + 2 * var(--gutter)); margin: 0 auto; padding: clamp(2.5rem, 9vh, 6.5rem) var(--gutter) 0; }
+.wp__h { max-width: 15em; font-size: clamp(2.1rem, 5.4vw, 5.2rem); overflow-wrap: break-word; }
+.wp__intro { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 1.5rem clamp(2rem, 6vw, 6.5rem); align-items: start; margin-top: clamp(1.5rem, 4vh, 2.75rem); }
+.wp__intro .lead, .wp__intro .wp__facts { margin-top: 0; }
+.wp__facts { display: grid; gap: 6px; margin-top: 1.5rem; }
+.wp__facts > div { display: grid; grid-template-columns: 6.500em minmax(0, 1fr); gap: 1rem; }
+.wp__facts dt { color: var(--muted); }
+.wp__facts dd {  text-wrap: pretty; font-weight: 650; }
+
+/* ── sections ──────────────────────────────────────────────────────── */
+.wp__body { overflow: clip; padding-bottom: clamp(4.5rem, 13vh, 9.375rem); }
+.sec { max-width: calc(var(--max) + 2 * var(--gutter)); margin: 0 auto; padding: clamp(4.5rem, 13vh, 9.375rem) var(--gutter) 0; }
+.sec .h2 { max-width: 17em; font-size: clamp(1.8rem, 4vw, 3.4rem); line-height: 1.06; }
+.read { max-width: 36em; margin-top: clamp(1.25rem, 3vh, 2rem); font-size: clamp(1.0625rem, 1.3vw, 1.1875rem); line-height: 1.6; text-wrap: pretty; }
+.read p + p { margin-top: 1em; }
+.lead { max-width: 24em; margin-top: clamp(1.25rem, 3vh, 2rem); font-size: clamp(1.3rem, 2.2vw, 1.9rem); font-weight: 500; line-height: 1.4; letter-spacing: -0.012em; text-wrap: pretty; }
+.fig { margin-top: clamp(2rem, 6vh, 4rem); }
+.fig figcaption { max-width: 40em; margin-top: 1.125rem; color: var(--muted); text-wrap: pretty; }
+.fig + .read { margin-top: clamp(1.75rem, 5vh, 3rem); }
+.sub { font-size: 1.375rem; font-weight: 750; font-stretch: 112%; }
+
+.sec__pair, .sec__head, .sec--side { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(2rem, 6vw, 6.5rem); }
+.sec__pair .read { align-self: end; }
+.sec__head .read { margin-top: 0.3em; }
+.sec--half { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.sec--side { align-items: center; }
+.sec--side > .fig { margin-top: 0; }
+.sec__full { grid-column: 1 / -1; margin-top: clamp(2.5rem, 7vh, 4.5rem); }
+
+/* a section on the page's colour, edge to edge */
+.sec--band {
+  max-width: none; margin-top: clamp(4.5rem, 13vh, 9.375rem); background: var(--c); color: var(--ink);
+  padding: clamp(3.5rem, 10vh, 7rem) max(var(--gutter), calc((100vw - var(--max)) / 2));
+}
+.sec--band .fig figcaption { color: inherit; }
+
+/* ── thesis: what crosses between clients ──────────────────────────── */
+.fed { display: grid; grid-template-columns: 5fr 3fr 5fr; align-items: end; }
+.fed__client { display: flex; flex-direction: column; padding: 1.75rem 0; background: var(--ground-2); border-radius: var(--radius); }
+.fed__client h3 { padding: 0 1.75rem; font-size: clamp(1.25rem, 1.9vw, 1.625rem); font-weight: 750; font-stretch: 112%; }
+.fed__client ul { display: grid; gap: 1.125rem; padding: 1.375rem 1.75rem 1.75rem; }
+.fed__client li { display: flex; align-items: center; gap: 1.125rem; color: var(--muted); line-height: 1.35; }
+.fed__client li b { display: block; color: var(--text); font-weight: 650; }
+.fed__client li svg { width: 3rem; flex: none; fill: var(--muted); }
+.fed__strip { display: grid; place-items: center; min-height: 5.75rem; padding: 0.75rem 1.125rem; background: var(--fig); color: var(--ink); text-align: center; line-height: 1.25; font-size: clamp(1rem, 1.4vw, 1.1875rem); }
+.fed__client--a .fed__strip { margin-left: 1.75rem; border-radius: 0.625rem 0 0 0.625rem; }
+.fed__client--b .fed__strip { margin-right: 1.75rem; border-radius: 0 0.625rem 0.625rem 0; }
+.fed__server { padding-bottom: 1.75rem; }
+
+/* ── thesis: the comparison ────────────────────────────────────────── */
+.bars { display: grid; gap: clamp(1.25rem, 3vh, 1.875rem); }
+.bars p { font-weight: 550; line-height: 1.35; }
+.bars p span { color: var(--muted); white-space: nowrap; }
+.bars__track { margin-top: 0.5rem; background: var(--ground-2); }
+.bars__track > div { display: flex; align-items: center; justify-content: flex-end; height: clamp(3.25rem, 8vw, 5.75rem); padding-right: 0.5em; background: color-mix(in oklab, var(--fig), var(--ground) 45%); color: var(--text); font-size: clamp(1.5rem, 3.6vw, 3rem); }
+.bars__track b { font-weight: 800; font-stretch: 125%; letter-spacing: -0.03em; }
+.bars .is-best p { font-weight: 750; }
+.bars .is-best .bars__track > div { background: var(--fig); color: var(--ink); }
+.bars__axis { display: grid; grid-template-columns: 1fr 1fr 1fr; margin-top: 0.625rem; color: var(--muted); }
+.bars__axis span:nth-child(2) { text-align: center; }
+.bars__axis span:nth-child(3) { text-align: right; }
+
+/* ── thesis: ignored features, copied records ──────────────────────── */
+.marks { display: grid; grid-template-columns: repeat(auto-fill, minmax(1.625rem, 1fr)); gap: 6px; }
+.marks i { aspect-ratio: 1; border-radius: 3px; background: var(--dull); }
+.shap > p { margin-bottom: 0.625rem; font-weight: 650; }
+.shap__text { height: clamp(5.625rem, 13vw, 10.625rem); margin-bottom: 1.625rem; border-radius: 6px; background: var(--fig); }
+.shap .marks { grid-template-columns: repeat(10, 1fr); }
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem clamp(1.75rem, 4vw, 4rem); margin-top: 1.25rem; }
+.steps b { display: block; margin-bottom: 4px; font-size: 1.1875rem; font-weight: 700; }
+
+.split__row { display: grid; grid-template-columns: 4fr 1fr; gap: 0.75rem clamp(1.25rem, 3vw, 2.75rem); }
+.split__row + .split__row { margin-top: clamp(2rem, 6vh, 3.5rem); }
+.split h3 { grid-column: 1 / -1; font-size: clamp(1.25rem, 2vw, 1.625rem); font-weight: 750; font-stretch: 112%; }
+.split__set { display: flex; flex-direction: column; }
+.split__set b { font-weight: 750; }
+.split .marks { flex: 1; align-content: start; min-height: 5.75rem; margin-top: 0.5rem; padding: 0.875rem; border-radius: 0.625rem; background: color-mix(in oklab, var(--c), white 34%); }
+.split .marks i { background: var(--ink); }
+
+/* ── thesis: limits and the engineers' part ────────────────────────── */
+.sec--limits { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
+.limits { display: grid; gap: 1.625rem; font-size: clamp(1.0625rem, 1.3vw, 1.1875rem); }
+.limits li { max-width: 36em; text-wrap: pretty; }
+.limits b { display: block; font-size: 1.15em; font-weight: 700; }
+
+.eng summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 1.25rem; min-height: 5.25rem; padding: 1rem clamp(1.25rem, 3vw, 2.25rem);
+  border-radius: var(--radius); background: var(--ground-2); cursor: pointer; list-style: none;
+  font-size: clamp(1.25rem, 2.2vw, 1.75rem); font-weight: 750; font-stretch: 118%; letter-spacing: -0.015em;
+}
+.eng summary::-webkit-details-marker { display: none; }
+.eng summary::after { content: ''; width: 0.62em; height: 0.62em; margin: -0.3em 0.3em 0 0; border: solid currentColor; border-width: 0 3px 3px 0; transform: rotate(45deg); transition: transform 0.2s var(--ease); }
+.eng[open] summary::after { margin-top: 0.3em; transform: rotate(225deg); }
+.eng summary:hover { background: var(--dull); }
+.eng__in { columns: 2; column-gap: clamp(2rem, 6vw, 6rem); padding: 2.75rem clamp(0px, 3vw, 2.25rem) 0; }
+.eng__block { break-inside: avoid; padding-bottom: 2.75rem; }
+.eng__block h3 { margin-bottom: 0.625rem; font-size: 1.1875rem; font-weight: 700; }
+.eng__block p { color: var(--muted); }
+.eng__block p + p, .eng__block table + p { margin-top: 0.625rem; }
+.eng table { width: 100%; border-collapse: collapse; }
+.eng th, .eng td { padding: 0.5rem 0.875rem 0.5rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; font-weight: 400; line-height: 1.4; }
+.eng tr > :last-child { padding-right: 0; }
+.eng thead th { color: var(--muted); }
+.eng tbody th { font-weight: 600; }
+
+/* ── facts told in large type: iot, helmet ─────────────────────────── */
+.big { margin-top: clamp(1.75rem, 5vh, 3.25rem); font-size: clamp(1.3rem, 2.5vw, 2.1rem); line-height: 1.3; letter-spacing: -0.015em; }
+.big > div { max-width: 32em; }
+.big > div + div { margin-top: 0.8em; }
+.big dt, .big dd { display: inline; }
+.big dt { font-weight: 750; }
+.big dt::after { content: ' '; }
+.big dd { color: var(--muted); font-weight: 500; }
+
+/* ── iot: a record and its sources ─────────────────────────────────── */
+.alldots { width: 100%; fill: var(--ink); }
+
+/* ── helmet: the mine ──────────────────────────────────────────────── */
+.sec--mine { padding-bottom: 0; }
+.sec--mine .fig { position: relative; }
+.sec--mine figcaption { max-width: none; margin: 0; padding: 0.875rem 0 1.25rem; }
+.mine { width: 100%; overflow: visible; }
+.mine--tall { display: none; }
+.s-ink { fill: var(--ink); }
+.s-earth { fill: color-mix(in oklab, var(--c), var(--ink) 22%); }
+.s-seam { fill: color-mix(in oklab, var(--c), var(--ink) 32%); }
+.s-shell, .s-alert { fill: var(--c); }
+.s-ridge { fill: color-mix(in oklab, var(--c), white 34%); }
+.s-brim, .s-strap { fill: color-mix(in oklab, var(--c), var(--ink) 22%); }
+.s-part { fill: #fff; }
+.s-heart { fill: var(--ink); }
+.s-mesh, .s-aerial, .s-wave, .s-mast, .s-lead { fill: none; stroke-linecap: round; }
+.s-mesh { stroke: var(--ink); stroke-width: 3; }
+.s-aerial { stroke: #fff; stroke-width: 6; }
+.s-wave { stroke: #fff; stroke-width: 7; }
+.s-wave--ink { stroke: var(--ink); }
+.s-mast { stroke: var(--ink); stroke-width: 9; }
+.s-lead { stroke: #fff; stroke-width: 2.500; }
+.s-lead--ink { stroke: var(--ink); }
+.s-line, .s-go { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; }
+.s-go { stroke-width: 3.500; }
+.s-say { paint-order: stroke; stroke: var(--c); stroke-width: 9; stroke-linejoin: round; }
+.s-go--strong { stroke-width: 8; }
+.s-t { fill: #fff; font-size: 1.3125rem; }
+.s-t--ink { fill: var(--ink); }
+.s-name { font-size: 1.625rem; font-weight: 750; }
+
+/* ── on to the next one ────────────────────────────────────────────── */
+.wp__next { background: var(--c); color: var(--ink); }
+.wp__next a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.625rem clamp(1rem, 3vw, 2.5rem); max-width: calc(var(--max) + 2 * var(--gutter)); margin: 0 auto; padding: clamp(2.5rem, 8vh, 5.25rem) var(--gutter); text-decoration: none; }
+.wp__next a:focus-visible { outline-offset: -0.5rem; }
+.wp__next span { grid-column: 1 / -1; font-weight: 650; }
+.wp__next strong { max-width: 14em; font-size: clamp(1.9rem, 5vw, 4.4rem); }
+.wp__next a:hover strong { text-decoration: underline; text-decoration-thickness: 0.07em; text-underline-offset: 0.12em; }
+.wp__next .glyph { width: clamp(1.875rem, 4.4vw, 3.875rem); height: auto; }
+
+@media (max-width: 860px) {
+  .wp__intro, .sec__pair, .sec__head, .sec--side { grid-template-columns: minmax(0, 1fr); }
+  .eng__in { columns: 1; }
+  .sec__head .read { margin-top: 1.25rem; }
+  .sec--side > .fig { margin-top: 2.5rem; }
+  .limits { margin-top: 1.75rem; }
+  .steps { grid-template-columns: minmax(0, 1fr); }
+  .sec--live [data-demo='tickets'] .ph--b { display: none; }
+}
+@media (max-width: 680px) {
+  .fed { grid-template-columns: minmax(0, 1fr); }
+  .fed__client--a { padding-bottom: 0; }
+  .fed__client--b { flex-direction: column; padding-top: 0; }
+  .fed__client--b .fed__strip { order: -1; margin: 0 1.5rem 1.5rem; border-radius: 0 0 0.625rem 0.625rem; }
+  .fed__client--a .fed__strip { margin: 0 1.5rem; border-radius: 0.625rem 0.625rem 0 0; }
+  .fed__client .fed__strip { min-height: 4rem; }
+  .fed__client h3, .fed__client ul { padding-inline: 1.5rem; }
+  .fed__server { padding: 0 1.5rem; }
+  .split__row { grid-template-columns: minmax(0, 1fr); }
+  .split .marks { min-height: 3.375rem; grid-template-columns: repeat(9, 1fr); }
+  .mine--wide { display: none; }
+  .mine--tall { display: block; }
+  .mine--tall .s-t { font-size: 0.9375rem; }
+  .mine--tall .s-name { font-size: 1.0625rem; }
+  .eng__block { overflow-x: auto; }
+  .eng th, .eng td { padding-right: 7px; font-size: 0.84375rem; }
+}
+
+/* ── thesis: the live training ─────────────────────────────────────── */
+.wp .sec--live { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(2rem, 6vw, 6.5rem); align-items: center; }
+.sec--live .h2 { font-size: clamp(1.8rem, 3.4vw, 3rem); }
+@media (max-width: 860px) { .wp .sec--live { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── a working piece of the project, and photographs of the real thing ── */
+.sec--live [data-demo], .sec--live .read { grid-column: 1 / -1; }
+.sec--live [data-demo] { max-width: 58.75rem; min-height: 21.25rem; margin-top: 2rem; }
+.sec--live .read { margin-top: 2.5rem; }
+.parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.375rem), 1fr)); gap: 1.75rem 1.25rem; margin-top: 2rem; }
+.parts figure { margin: 0; }
+.parts img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 0.875rem; }
+.parts figcaption { margin-top: 0.625rem; }
+@media (max-width: 860px) { .sec--live [data-demo='iot'] { min-height: 50rem; } .sec--live [data-demo='helmet'] { min-height: 35rem; } }
+.sec--live [data-demo='robot'] { min-height: 46rem; }
+@media (max-width: 860px) { .sec--live [data-demo='robot'] { min-height: 38rem; } }
+
+/* No dots here, so the phones and the screen get a plain case of their own. */
+.sec--live [data-demo='tickets'] { --pw: min(100%, 21rem); --ph: 0.9375rem; --gap: 2.5rem; --pr: 2.75rem; max-width: none; height: 43rem; }
+.sec--live .ph { box-shadow: inset 0 0 0 1px var(--ground), 0 0 0 0.5rem var(--text); }
+.sec--live [data-demo='tickets'], .sec--live [data-demo='discountmate'] { padding: 0.5rem; }
+.sec--live [data-demo='discountmate'] { container-type: inline-size; max-width: 60rem; height: 36rem; font-size: 1rem; }
+.sec--live .demo--discountmate { border-radius: 1rem; box-shadow: 0 0 0 0.5rem var(--text); }
+@media (max-width: 860px) { .sec--live [data-demo='discountmate'] { height: 40rem; } }
+.steps--lead { padding: 0; margin-top: 2rem; list-style: none; }

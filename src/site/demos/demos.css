@@ -1,0 +1,178 @@
+/* The recreations. They take their colours from whoever hosts them:
+   --text --muted --ground --ground-2 --line --accent. Sizes follow the host's width. */
+.demo { --on: color-mix(in oklab, var(--accent), var(--ground) 82%); container-type: inline-size; box-sizing: border-box; width: 100%; color: var(--text); font-size: 0.9375rem; line-height: 1.35; text-align: left; }
+.demo *, .demo *::before { box-sizing: border-box; }
+.demo p, .demo dl, .demo dd, .demo ul, .demo figure { margin: 0; padding: 0; list-style: none; }
+.demo button, .demo input { font: inherit; color: inherit; }
+.demo button { border: 0; background: none; padding: 0; cursor: pointer; }
+.demo button:disabled { opacity: 0.45; cursor: default; }
+.demo :focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+.demo b { font-weight: 700; }
+.demo .ico { display: inline-block; width: 1.2em; height: 1.2em; flex: none; vertical-align: -0.2em; }
+
+/* ── ticket app ── */
+.demo--tickets { container-type: normal; display: flex; justify-content: center; gap: var(--gap, 1.75rem); height: 100%; font-size: var(--ph, 0.875rem); }
+.ph { position: relative; display: flex; flex-direction: column; width: var(--pw, 18.75rem); height: 100%; min-height: 0; overflow: hidden; border-radius: var(--pr, 2.2em); background: var(--ground); }
+.ph--b { background: var(--ground-2); }
+.tk__top { padding: 1.5em 1.1em 0.6em; }
+.tk__h { display: block; font-size: 1.45em; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+.tk__find { display: flex; align-items: center; gap: 0.5em; margin-top: 0.7em; padding: 0 0.8em; border-radius: 0.8em; background: var(--ground-2); }
+.tk__find input, .tk__say input { flex: 1; min-width: 0; height: 2.7em; border: 0; background: none; outline: none !important; appearance: none; }
+.tk__find:focus-within, .tk__say:focus-within { box-shadow: inset 0 0 0 2px var(--text); }
+.tk__kinds { display: flex; gap: 0.35em; margin-top: 0.7em; }
+.demo .tk__kinds button { padding: 0.35em 0.65em; border-radius: 6.1875rem; background: var(--ground-2); font-size: 0.88em; font-weight: 600; }
+.demo .tk__kinds [aria-pressed='true'] { background: var(--accent); color: var(--ground); }
+.tk__list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 0.4em 1.1em 1em; }
+.demo .tk__card { display: block; width: 100%; margin-bottom: 1.1em; text-align: left; }
+.tk__art { display: block; width: 100%; aspect-ratio: 300 / 130; border-radius: 1em; }
+.tk__row { display: flex; justify-content: space-between; gap: 0.6em; margin-top: 0.55em; }
+.tk__card .tk__row { font-size: 1.08em; }
+.tk__price { color: var(--accent); }
+.tk__sub { display: flex; align-items: center; gap: 0.4em; margin-top: 0.2em; color: var(--muted); }
+.tk__ghost i { display: block; height: 0.9em; margin-top: 0.6em; border-radius: 0.4em; background: var(--ground-2); }
+.tk__ghost i:first-child { height: 7em; border-radius: 1em; }
+.tk__ghost i:last-child { width: 55%; }
+.tk__none { padding: 2.5em 1em; color: var(--muted); text-align: center; }
+.tk__tabs { display: flex; padding: 0.4em 1em 0.9em; background: var(--ground); }
+.demo .tk__tabs button { position: relative; display: grid; justify-items: center; gap: 0.1em; flex: 1; padding: 0.4em 0; color: var(--muted); font-size: 0.84em; font-weight: 600; }
+.demo .tk__tabs .ico { width: 1.7em; height: 1.7em; }
+.demo .tk__tabs [aria-current] { color: var(--accent); }
+.tk__tabs em { position: absolute; top: 0.2em; left: calc(50% + 0.6em); width: 0.75em; height: 0.75em; border-radius: 50%; background: var(--accent); }
+.tk__bar { display: flex; align-items: center; gap: 0.4em; padding: 1.4em 0.7em 0.5em; font-size: 1.05em; }
+.demo .tk__bar button { display: grid; place-items: center; width: 2.4em; height: 2.4em; }
+.tk__list > .tk__art + .tk__h { margin-top: 0.7em; }
+.tk__qty { display: flex; justify-content: space-between; align-items: center; margin: 1.1em 0; padding: 0.9em; border-radius: 1em; background: var(--ground-2); }
+.tk__qty > span:last-child { display: flex; align-items: center; gap: 0.7em; }
+.demo .tk__qty button { width: 2.3em; height: 2.3em; border-radius: 50%; background: var(--ground); font-weight: 700; }
+.demo .tk__btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; flex: 1; min-height: 3.1em; padding: 0 1.2em; border-radius: 0.9em; background: var(--accent); color: var(--ground); font-weight: 700; }
+.demo .tk__btn--line { width: 100%; background: none; color: var(--text); box-shadow: inset 0 0 0 2px var(--line); }
+.tk__foot { display: flex; align-items: center; gap: 1em; padding: 0.8em 1.1em 1.4em; }
+.tk__foot span { color: var(--muted); font-size: 0.88em; }
+.tk__foot span b { display: block; color: var(--text); font-size: 1.6em; line-height: 1.1; }
+.tk__sum { display: grid; gap: 0.2em; margin-bottom: 0.9em; padding: 1.1em; border-radius: 1em; background: var(--ground-2); }
+.tk__sum hr { width: 100%; margin: 0.6em 0; border: 0; border-top: 2px dashed var(--line); }
+.tk__done { display: grid; align-content: center; justify-items: center; gap: 0.5em; flex: 1; padding: 1.4em; text-align: center; }
+.tk__done p { color: var(--muted); }
+.tk__done .tk__btn { flex: none; width: 100%; margin-top: 1em; }
+.tk__tick { display: grid; place-items: center; width: 4.6em; height: 4.6em; border-radius: 50%; background: var(--accent); color: var(--ground); animation: pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.demo .tk__tick .ico { width: 2.4em; height: 2.4em; }
+@keyframes pop { from { transform: scale(0.3); } }
+.tk__stub { display: grid; gap: 0.15em; margin-bottom: 0.9em; padding: 1.1em; border-radius: 1em; background: var(--accent); color: var(--ground); -webkit-mask: radial-gradient(circle 0.7em at 0 58%, #0000 98%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle 0.7em at 100% 58%, #0000 98%, #000) 100% 0 / 51% 100% no-repeat; mask: radial-gradient(circle 0.7em at 0 58%, #0000 98%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle 0.7em at 100% 58%, #0000 98%, #000) 100% 0 / 51% 100% no-repeat; }
+.tk__stub i { display: flex; gap: 2px; height: 2.2em; margin-top: 0.8em; overflow: hidden; }
+.tk__stub u { flex: none; background: currentColor; }
+.tk__about { display: flex; justify-content: space-between; gap: 0.6em; margin: 0 1.1em; padding: 0.7em 0.9em; border-radius: 0.8em; background: var(--ground-2); }
+.ph--b .tk__about { margin: 0.7em 0 0; background: var(--ground); }
+.tk__mine { margin-top: 0.8em; }
+.tk__log { display: flex; flex-direction: column; gap: 0.45em; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 0.9em 1.1em; }
+.tk__log::before { content: ''; margin-top: auto; }
+.demo .tk__log p { align-self: flex-start; max-width: 85%; padding: 0.55em 0.85em; border-radius: 1.1em 1.1em 1.1em 0.3em; background: var(--ground-2); overflow-wrap: anywhere; }
+.ph--b .tk__log p { background: var(--ground); }
+.demo .tk__log .is-me { align-self: flex-end; border-radius: 1.1em 1.1em 0.3em; background: var(--accent); color: var(--ground); }
+.demo .tk__log .tk__hint { align-self: center; max-width: 15em; background: none; color: var(--muted); text-align: center; }
+.tk__say { display: flex; align-items: center; margin: 0 1.1em 1.3em; padding: 0 0.4em 0 1em; border-radius: 6.1875rem; background: var(--ground-2); }
+.ph--b .tk__say { background: var(--ground); }
+.demo .tk__say button { display: grid; place-items: center; width: 2.3em; height: 2.3em; border-radius: 50%; background: var(--accent); color: var(--ground); }
+
+/* ── DiscountMate ── */
+.demo--discountmate { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.15fr); grid-template-rows: minmax(0, 1fr) auto; height: 100%; overflow: hidden; border-radius: inherit; background: var(--ground); container-type: normal; }
+.dm__h { font-size: 1.15em; letter-spacing: -0.01em; }
+.dm__side { padding: 1.1em 0.6em 0.6em 1em; background: var(--ground-2); }
+.dm__side .dm__h { padding-left: 0.6em; }
+.dm__items { display: grid; margin-top: 0.5em !important; }
+.demo .dm__items button { position: relative; display: flex; justify-content: space-between; gap: 0.5em; width: 100%; padding: 0.55em 0.65em; border-radius: 0.6em; text-align: left; }
+.demo .dm__items [aria-pressed='true'] { background: var(--ground); font-weight: 650; }
+.dm__items em { position: absolute; left: 0; top: calc(50% - 3px); width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.dm__main { padding: 1.1em 1.3em 0.4em; }
+.dm__title { display: flex; justify-content: space-between; align-items: center; gap: 1em; }
+.demo .dm__add { padding: 0.5em 1em; border-radius: 6.1875rem; background: var(--accent); color: var(--ground); font-weight: 700; }
+.dm__shops { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.9em; margin-top: 0.7em; }
+.dm__shops span { color: var(--muted); }
+.dm__shops b { display: block; font-size: 1.45em; letter-spacing: -0.02em; line-height: 1.15; }
+.dm__shops i { display: block; height: 0.45em; margin-top: 0.3em; border-radius: 0.5625rem; background: var(--line); transition: width 0.4s; }
+.dm__shops .is-best b { color: var(--accent); }
+.dm__shops .is-best i { background: var(--accent); }
+.dm__plot { display: block; width: 100%; margin-top: 0.8em; touch-action: pan-y; }
+.dm__soon { fill: var(--on); }
+.dm__line { fill: none; stroke: var(--text); stroke-width: 2.5; stroke-linejoin: round; }
+.dm__line--next { stroke: var(--accent); stroke-dasharray: 1 7; stroke-width: 4; stroke-linecap: round; }
+.dm__plot circle { fill: var(--ground); stroke: var(--text); stroke-width: 2.5; cursor: ns-resize; touch-action: none; }
+.dm__plot circle:hover, .dm__plot .is-held, .dm__plot circle:focus-visible { fill: var(--accent); stroke-width: 6; outline: none; }
+.dm__plot text { fill: var(--muted); font-size: 12px; }
+.dm__say { margin-top: 0.4em !important; font-weight: 600; }
+.dm__basket { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.3em 1.4em; padding: 0.8em 1.6em; border-top: 2px solid var(--ground-2); }
+.dm__count { color: var(--muted); }
+.dm__totals { display: flex; flex-wrap: wrap; gap: 0.2em 1.3em; color: var(--muted); }
+.dm__totals .is-best { color: var(--accent); }
+.dm__toast { position: absolute; bottom: 4.6em; left: 50%; display: flex; align-items: center; gap: 0.5em; padding: 0.6em 1em; border-radius: 6.1875rem; background: var(--text); color: var(--ground); font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transform: translate(-50%, 1.5em); transition: opacity 0.2s, transform 0.35s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.dm__toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+
+/* in a narrow window: the list on top, the price below */
+@container (max-width: 34rem) {
+  .demo--discountmate { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+  .demo--discountmate .dm__items { grid-template-columns: 1fr 1fr; }
+  .demo--discountmate .dm__side > .dm__h { display: none; }
+}
+
+/* ── a source for every field ── */
+.io__pick, .th__pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.demo .io__pick button, .demo .th__pick button, .demo .hm__ctl button, .demo .ro__act button { min-height: 2.5rem; padding: 0 1rem; border-radius: 6.1875rem; background: var(--ground-2); font-weight: 650; }
+.demo .io__pick [aria-pressed='true'], .demo .th__pick [aria-pressed='true'] { background: var(--accent); color: var(--ground); }
+.io__cols { display: grid; gap: 1.125rem 1.5rem; margin-top: 1rem; }
+@container (min-width: 35rem) { .io__cols { grid-template-columns: 1fr 1fr; } }
+.io__src { display: grid; gap: 0.625rem; align-content: start; }
+.io__src > div { padding: 0.75rem 0.875rem; border-radius: 0.75rem; background: var(--ground-2); transition: opacity 0.2s; }
+.io__src p { margin-top: 6px; color: var(--muted); overflow-wrap: anywhere; }
+.is-app p { font-family: ui-monospace, monospace; font-size: 0.86em; }
+.demo .io__src button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 1.625rem; font-weight: 700; }
+.io__src button::after { content: ''; width: 2.125rem; height: 1.25rem; border-radius: 6.1875rem; background: radial-gradient(circle 7px at 1.5rem 50%, var(--ground) 96%, #0000) var(--accent); }
+.io__src .is-off button::after { background: radial-gradient(circle 7px at 0.625rem 50%, var(--ground) 96%, #0000) var(--muted); }
+.io__src .is-off p { opacity: 0.35; }
+.io__src mark { padding: 0.05em 0.15em; margin: 0 -0.15em; border-radius: 4px; background: var(--on); color: var(--text); transition: background-color 0.15s, color 0.15s; }
+.io__src mark.is-on { background: var(--accent); color: var(--ground); }
+.io__rec > div { display: grid; grid-template-columns: 7.2em minmax(0, 1fr); gap: 0.625rem; padding: 7px 0.75rem; border-radius: 0.625rem; cursor: default; }
+.io__rec dt { color: var(--muted); }
+.io__rec dd { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 0.625rem; font-weight: 700; }
+.io__rec small { color: var(--muted); font-size: 0.87em; font-weight: 450; }
+.io__rec .is-on { background: var(--on); }
+.io__rec .is-warn dd { color: var(--accent); }
+.io__rec .is-none dd { color: var(--muted); font-weight: 450; }
+.io__note, .th__say { margin-top: 0.75rem !important; color: var(--muted); }
+
+/* ── thesis ── */
+.demo--thesis { text-align: center; }
+.th__eyes { display: flex; justify-content: space-between; gap: 21.5%; }
+.th__eyes > div { flex: 1; min-width: 0; }
+.th__eyes canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--ground); }
+.th__eyes b { display: block; margin-top: 0.45em; font-size: clamp(1.7rem, 7cqw, 3.2rem); font-weight: 800; font-stretch: 125%; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.th__eyes span { color: var(--muted); }
+.th__pick { justify-content: center; margin-top: 1.125rem; }
+.th__say { min-height: 2.8em; }
+
+/* ── the mine's dashboard ── */
+.hm__ctl { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0.75rem 1.25rem; }
+.hm__ctl label { flex: 1 1 12.5rem; font-weight: 650; }
+.demo input[type='range'] { display: block; width: 100%; height: 2.125rem; margin: 0; accent-color: var(--accent); cursor: grab; }
+.hm__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(11.875rem, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
+.hm__cards article { position: relative; padding: 0.875rem 1rem; border-radius: 0.875rem; background: var(--ground-2); transition: background-color 0.3s, color 0.3s; }
+.hm__cards .is-bad { background: var(--accent); color: var(--ground); }
+.hm__state { float: right; font-weight: 650; }
+.hm__cards dl { display: grid; gap: 2px; margin-top: 0.5rem; }
+.hm__cards dl div { display: flex; justify-content: space-between; }
+.hm__cards dd { font-weight: 700; font-variant-numeric: tabular-nums; }
+.hm__cards svg { display: block; width: 100%; height: 1.625rem; margin-top: 0.5rem; }
+.hm__cards polyline { fill: none; stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.hm__log { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.75rem !important; font-weight: 600; }
+
+/* ── the robot ── */
+.ro__map { display: block; width: 100%; aspect-ratio: 1.58; max-height: 56svh; }
+.ro__desk { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.75rem; }
+.ro__cam { display: block; width: 12.5rem; aspect-ratio: 1.6; border-radius: 0.75rem; background: var(--ground-2); }
+.ro__desk figcaption { margin-top: 6px; color: var(--muted); }
+.ro__pad { display: grid; grid-template-areas: '. f .' 'l d r'; grid-template-columns: repeat(3, 3.25rem); gap: 5px; }
+.ro__pad button { display: grid; place-items: center; height: 3.25rem; border-radius: 0.75rem; background: var(--ground-2) !important; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ro__pad svg { width: 1.5rem; }
+.ro__pad .is-down { background: var(--accent) !important; color: var(--ground) !important; }
+.ro__pad [data-cmd='forward'] { grid-area: f; } .ro__pad [data-cmd='left'] { grid-area: l; } .ro__pad [data-cmd='backward'] { grid-area: d; } .ro__pad [data-cmd='right'] { grid-area: r; }
+.ro__act { display: flex; flex-wrap: wrap; gap: 0.5rem; flex: 1 1 14.375rem; }
+.ro__act p { flex-basis: 100%; min-height: 2.7em; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .demo * { animation: none !important; transition: none !important; } }

@@ -1,28 +1,51 @@
-/**
- * System Data
- * 
- * Contains mock data for the System Monitor application.
- */
-
-export const SYSTEM_SPECS = {
-  cpu: 'Neural Quantum Processor',
-  cores: 16,
-  memory: '64 GB DDR5',
-  gpu: 'RTX 5090 Ti',
-  os: 'AbhinavOS v6.0 "Aurora"',
-  kernel: 'Linux 6.8.0-generic'
+// Runtime observations only. No simulated hardware or process data.
+export const formatUptime = (milliseconds) => {
+  const seconds = Math.max(0, Math.floor(milliseconds / 1000));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return hours ? `${hours}h ${minutes}m ${seconds % 60}s` : `${minutes}m ${seconds % 60}s`;
 };
 
-export const MOCK_PROCESSES = [
-  { name: 'System', cpu: 2, mem: 150, user: 'root' },
-  { name: 'WindowServer', cpu: 5, mem: 300, user: 'root' },
-  { name: 'ReactRenderer', cpu: 12, mem: 450, user: 'user' },
-  { name: 'Chrome', cpu: 15, mem: 800, user: 'user' },
-  { name: 'Spotify', cpu: 3, mem: 200, user: 'user' },
-  { name: 'VS Code', cpu: 8, mem: 600, user: 'user' },
-  { name: 'Terminal', cpu: 1, mem: 50, user: 'user' },
-  { name: 'Node.js', cpu: 4, mem: 180, user: 'user' },
-  { name: 'Docker', cpu: 6, mem: 400, user: 'root' },
-  { name: 'Discord', cpu: 2, mem: 250, user: 'user' },
-  { name: 'Antigravity', cpu: 45, mem: 1200, user: 'ai_agent' }
+// ── System app tools ─────────────────────────────────────────────────
+// Keys are used in deep links (openApp('skills', { initialTool })) and in
+// localStorage; rename a label freely, never a key.
+export const SYSTEM_TOOL_GROUPS = [
+  { key: 'device', name: 'This device' },
+  { key: 'network', name: 'Network' },
+  { key: 'compute', name: 'Encode and convert' },
 ];
+
+export const SYSTEM_TOOLS = [
+  { key: 'overview', group: 'device', name: 'Overview' },
+  { key: 'display', group: 'device', name: 'Display' },
+  { key: 'storage', group: 'device', name: 'Storage' },
+  { key: 'battery', group: 'device', name: 'Battery' },
+  { key: 'listen', group: 'device', name: 'See sound' },
+  { key: 'speed', group: 'network', name: 'Speed test' },
+  { key: 'latency', group: 'network', name: 'Latency' },
+  { key: 'subnet', group: 'network', name: 'Subnet' },
+  { key: 'capture', group: 'network', name: 'Capture' },
+  { key: 'lora', group: 'compute', name: 'LoRa airtime' },
+  { key: 'chirp', group: 'compute', name: 'Text to sound' },
+  { key: 'hash', group: 'compute', name: 'Hash' },
+  { key: 'jwt', group: 'compute', name: 'JWT' },
+  { key: 'encode', group: 'compute', name: 'Encode' },
+  { key: 'time', group: 'compute', name: 'Time' },
+];
+
+export const TOOL_ALIAS = { speedtest: 'speed', ping: 'latency', ip: 'subnet', cidr: 'subnet', airtime: 'lora', base64: 'encode', epoch: 'time', uuid: 'time', password: 'time', mic: 'listen', microphone: 'listen', spectrum: 'listen', waterfall: 'listen', requests: 'capture', resources: 'capture', har: 'capture', modem: 'chirp', send: 'chirp' };
+
+export const resolveSystemTool = (key) => {
+  if (typeof key !== 'string') return null;
+  const k = key.toLowerCase();
+  if (SYSTEM_TOOLS.some(t => t.key === k)) return k;
+  return TOOL_ALIAS[k] || null;
+};
+
+const TOOL_STORAGE_KEY = 'systemTool';
+export const readSavedTool = () => {
+  try { return resolveSystemTool(localStorage.getItem(TOOL_STORAGE_KEY)) || 'overview'; } catch { return 'overview'; }
+};
+export const saveTool = (key) => {
+  try { localStorage.setItem(TOOL_STORAGE_KEY, key); } catch { /* remembered for this session only */ }
+};

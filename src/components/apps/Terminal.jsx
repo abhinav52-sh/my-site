@@ -1,649 +1,728 @@
-import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { useOS } from '../../context/OSContext';
-import { THEMES } from '../../data/themes';
+import { THEMES, THEME_ORDER } from '../../data/themes';
+import { matchThemeKey } from '../../data/themeMigration';
+import { APPS, GAMES, PROJECTS, SITE_LINKS } from '../../data/apps';
+import { USER_PROFILE, EDUCATION, SKILL_GROUPS, WORK_EXPERIENCE } from '../../data/userProfile';
+import { isCoarsePointer } from '../../utils/swipe';
+import './terminal.css';
 
-// Static virtual file system shown by the terminal
-const virtualFS = {
-  root: {
-    'about': { type: 'app', appId: 'about' },
-    'contact': { type: 'app', appId: 'contact' },
-    'projects': { type: 'dir', appId: 'projects' },
-    'system-monitor': { type: 'app', appId: 'skills' },
-    'terminal': { type: 'app', appId: 'terminal' },
-    'settings': { type: 'app', appId: 'settings' },
-    'documents': { type: 'dir', appId: 'projects' },
-    'games': { type: 'dir', appId: 'games' },
-  },
-  games: {
-    'snake': { type: 'app', appId: 'game_snake' },
-    '2048': { type: 'app', appId: 'game_2048' },
-    'tictactoe': { type: 'app', appId: 'game_tictactoe' },
-    'maze': { type: 'app', appId: 'game_maze' },
-    'tetris': { type: 'app', appId: 'game_tetris' },
-  },
-  projects: {
-    'smart-helmet': { type: 'file', appId: 'proj_helmet' },
-    'discount-mate': { type: 'file', appId: 'proj_capstone' },
-    'patrolling-robot': { type: 'file', appId: 'proj_robot' },
-    'dev-deakin': { type: 'file', appId: 'proj_dev' },
-    'apt-detection': { type: 'file', appId: 'proj_apt' },
-  },
-  documents: {
-    'resume.pdf': { type: 'file', action: () => window.open('/resume.pdf', '_blank', 'noopener,noreferrer') },
-    'notes.txt': { type: 'file', content: "TODO: Update portfolio..." },
+/* ── app names ────────────────────────────────────────────────────────── */
+
+// `open helmet`, `open tetris`: registry keys without their group prefix.
+const shortName = (key) => key.replace(/^(game|proj)_/, '');
+const APP_KEYS = Object.keys(APPS);
+const TOOL_KEYS = ['terminal', 'skills', 'notepad', 'settings'];
+const titleOf = (key) => APPS[key].title;
+// The name typed after `open`, where the id itself would puzzle people.
+const TYPED = { proj_tickets: 'tickets', skills: 'tools', about: 'site', projects: 'work', signal_courier: 'drive', proj_apt: 'thesis', proj_pipeline: 'iot', proj_capstone: 'discountmate' };
+const typed = (key) => TYPED[key] || shortName(key);
+
+const resolveApp = (raw) => {
+  const q = raw.trim().toLowerCase();
+  if (!q) return null;
+  if (q === 'courier') return 'signal_courier';
+  return APP_KEYS.find(k => [k, shortName(k), typed(k), titleOf(k).toLowerCase()].includes(q)) || null;
+};
+const resolveGame = (raw) => {
+  const key = resolveApp(raw);
+  return key && GAMES.includes(key) ? key : null;
+};
+
+/* ── command table ────────────────────────────────────────────────────── */
+
+// [usage, description] per group; the first word of usage is the command.
+const HELP = [
+  ['Me', [
+    ['about', 'Who I am, in short'],
+    ['projects', 'What I have built'],
+    ['experience', 'Where I have worked'],
+    ['skills', 'Skills by group'],
+    ['contact', 'Email and links'],
+    ['resume', 'Download my resume (PDF)'],
+  ]],
+  ['Apps', [
+    ['ls', 'List everything you can open'],
+    ['open <name>', 'Open an app or a page'],
+    ['game <name>', 'Open one of the five games'],
+    ['drive', 'Drive through my work in 3D'],
+  ]],
+  ['System', [
+    ['theme [name]', 'List the colour schemes, or switch'],
+    ['tile', 'Tile windows side by side'],
+    ['float', 'Let windows float freely'],
+    ['dots [on|off]', 'The dots behind the windows'],
+    ['sound [on|off]', 'System sounds'],
+    ['history', 'Commands you have run'],
+    ['clear', 'Clear the screen (Ctrl+L)'],
+    ['exit', 'Close the terminal'],
+  ]],
+  ['Utilities', [
+    ['date', 'Local date and time'],
+    ['now', 'ISO time and Unix epoch'],
+    ['echo <text>', 'Print text'],
+    ['uuid', 'A random UUID'],
+    ['sha256 <text>', 'SHA-256 hash of the text'],
+    ['base64 [-d] <text>', 'Encode, or decode with -d'],
+    ['chirp <text>', 'Play the text as sound'],
+  ]],
+];
+
+const ALIASES = { apps: 'ls', whoami: 'about' };
+const PRIMARY = ['help', ...HELP.flatMap(([, rows]) => rows.map(([usage]) => usage.split(' ')[0]))].sort();
+const COMMANDS = [...PRIMARY, ...Object.keys(ALIASES)].sort();
+
+// Candidates for the word after a command: [value, note].
+const argCandidates = (cmd) => {
+  switch (cmd) {
+    case 'open': return APP_KEYS.map(k => [typed(k), titleOf(k)]);
+    case 'game': return GAMES.map(k => [shortName(k), titleOf(k)]);
+    case 'theme': return THEME_ORDER.map(k => [k, THEMES[k].mode]);
+    case 'sound': case 'dots': return [['on', ''], ['off', '']];
+    case 'base64': return [['-d', 'decode']];
+    case 'help': return PRIMARY.map(c => [c, '']);
+    default: return [];
   }
 };
 
-const commands = ['help', 'ls', 'whoami', 'neofetch', 'clear', 'cd', 'theme', 'resume', 'date', 'echo', 'history', 'cowsay', 'snake', '2048', 'tictactoe', 'maze', 'tetris', 'exit'];
-
-const getDirContent = (pathArray) => {
-  if (pathArray.length === 0) return virtualFS.root;
-  return virtualFS[pathArray[0]] || null;
+// What Tab would complete. The argument is everything after the command,
+// so titles with spaces ("tic tac toe") still match.
+const complete = (text) => {
+  const m = /^(\s*)(\S+)(\s+)(.*)$/.exec(text);
+  if (!m) {
+    const word = text.trimStart();
+    const start = text.length - word.length;
+    // An empty line lists the real commands; aliases only complete once typed.
+    const pool = word ? COMMANDS : PRIMARY;
+    return { start, items: pool.filter(c => c.startsWith(word.toLowerCase())).map(c => [c, '']) };
+  }
+  const cmd = ALIASES[m[2].toLowerCase()] || m[2].toLowerCase();
+  const word = m[4].toLowerCase();
+  const start = m[1].length + m[2].length + m[3].length;
+  const items = argCandidates(cmd).filter(([value, note]) =>
+    value.toLowerCase().startsWith(word) || (word && note.toLowerCase().startsWith(word)));
+  return { start, items };
 };
 
-const Terminal = ({ initialInput }) => {
-  const { openApp, closeApp, updateOSTheme } = useOS();
-  const [history, setHistory] = useState([
-    { type: 'output', text: "Welcome to AbhinavOS v6.0 'Aurora'\nType 'help' to see available commands or 'ls' to list apps." }
-  ]);
-  const [input, setInput] = useState(initialInput || "");
-  const [commandHistory, setCommandHistory] = useState([]);
-  const [historyIndex, setHistoryIndex] = useState(-1);
-  const [currentPath, setCurrentPath] = useState([]); // [] = root, ['projects'] = projects dir
+const commonPrefix = (list) => list.reduce((a, b) => {
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  return a.slice(0, i);
+});
 
-  // Autocomplete State
-  const [activeSuggestions, setActiveSuggestions] = useState([]);
-  const [suggestionIndex, setSuggestionIndex] = useState(-1);
-  const [menuAbove, setMenuAbove] = useState(false); // Track if menu should appear above
-  const suggestionRefs = useRef([]);
+const distance = (a, b) => {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+  }
+  return d[a.length][b.length];
+};
+const closest = (word) => {
+  let best = null;
+  let score = Infinity;
+  for (const c of COMMANDS) {
+    const s = c.startsWith(word) ? 0.5 : distance(word, c);
+    if (s < score) { best = c; score = s; }
+  }
+  return score <= Math.max(1, Math.ceil(word.length / 3)) ? best : null;
+};
 
-  const bottomRef = useRef(null);
+/* ── utilities ────────────────────────────────────────────────────────── */
+
+const toBase64 = (text) => {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  bytes.forEach(b => { bin += String.fromCharCode(b); });
+  return btoa(bin);
+};
+const fromBase64 = (text) => {
+  const bin = atob(text.replace(/\s+/g, ''));
+  return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, ch => ch.charCodeAt(0)));
+};
+const sha256 = async (text) => {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+};
+const bareUrl = (url) => url.replace(/^https?:\/\//, '');
+
+// chirp: the AudioContext is made inside the Enter keypress (a user gesture,
+// so mobile browsers allow sound); the modem code loads only on first use.
+const SPARK = '▁▂▃▄▅▆▇█';
+const playChirp = async (text, ctx) => {
+  const m = await import('../../utils/tools/chirp.js');
+  const bytes = m.textToBytes(text);
+  const samples = m.encodeFrame(bytes, { sampleRate: ctx.sampleRate });
+  const buf = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+  buf.copyToChannel(samples, 0);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(ctx.destination);
+  src.onended = () => ctx.close();
+  src.start();
+  const payload = m.symbolTrace(bytes).filter(t => t.part === 'payload').map(t => SPARK[Math.floor((t.value / 128) * SPARK.length)]).join('');
+  return { bytes: bytes.length, ms: Math.round(m.airtime(bytes.length)), payload };
+};
+
+/* ── output pieces ────────────────────────────────────────────────────── */
+
+const Err = ({ children }) => <div className="term-err">{children}</div>;
+const Muted = ({ children }) => <div className="term-muted">{children}</div>;
+const Rows = ({ rows, quietKeys }) => (
+  <div className="term-rows">
+    {rows.map(([a, b], i) => (
+      <React.Fragment key={i}>
+        <span className={quietKeys ? 'term-key term-muted' : 'term-key'}>{a}</span>
+        <span className="term-val">{b}</span>
+      </React.Fragment>
+    ))}
+  </div>
+);
+const Group = ({ label, children }) => (
+  <div className="term-group">
+    <div className="label term-heading">{label}</div>
+    {children}
+  </div>
+);
+
+const INTRO = (
+  <>
+    <div>This terminal works. Type a command, or click one to start. Shift+Tab leaves it.</div>
+  </>
+);
+
+const TRY = ['help', 'about', 'projects', 'chirp hello', 'game snake'];
+
+// Past prompts keep the chevron muted; only the live one carries the accent.
+const Prompt = ({ live }) => (
+  <span className="term-prompt" aria-hidden="true">
+    <span className="term-user">abhinav@os</span> <span className="term-dir">~</span> <span className={live ? 'term-chev is-live' : 'term-chev'}>›</span>{' '}
+  </span>
+);
+
+/* ── component ────────────────────────────────────────────────────────── */
+
+let entryId = 0;
+
+// Legacy /search?term=terminal%20help links arrive as "terminal help";
+// the leading word only routed here, so it is dropped.
+const cleanInitial = (text) => (text || '').replace(/[\r\n]+/g, ' ').replace(/^\s*(terminal|term|cmd|command|console|cli)\s+/i, '');
+
+const Terminal = ({ win }) => {
+  const { initialInput } = win;
+  const os = useOS();
+  // Output rows hold click handlers that outlive the render that made them,
+  // so they call through a ref to the latest context value.
+  const osRef = useRef(os);
+  useEffect(() => { osRef.current = os; });
+
+  const [entries, setEntries] = useState(() => [{ id: ++entryId, out: INTRO }]);
+  const [input, setInput] = useState(() => cleanInitial(initialInput));
+  const [caret, setCaret] = useState(() => cleanInitial(initialInput).length);
+  const [selecting, setSelecting] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [past, setPast] = useState([]);
+  const [pastIndex, setPastIndex] = useState(-1);
+  const [menu, setMenu] = useState(null); // { items, index, start }
+  const [ghostOff, setGhostOff] = useState(false);
+
+  const rootRef = useRef(null);
   const inputRef = useRef(null);
-  const terminalRef = useRef(null); // Reference to terminal container
+  const menuRef = useRef(null);
 
-  const getPrompt = useCallback(() => {
-    const pathStr = currentPath.length === 0 ? '~' : `~/${currentPath.join('/')}`;
-    return `abhinav@system:${pathStr}$`;
-  }, [currentPath]);
+  // Keep the prompt in view: scroll this app's own box, never its ancestors.
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [entries, menu]);
 
-  const resolvePath = (pathStr) => {
-    if (!pathStr || pathStr === '.') return currentPath;
-    if (pathStr === '~') return [];
-    if (pathStr === '..') return currentPath.slice(0, -1);
+  useEffect(() => {
+    if (menu && menu.index >= 0) menuRef.current?.children[menu.index]?.scrollIntoView({ block: 'nearest' });
+  }, [menu]);
 
-    // Handle simple relative paths for now (1 level deep)
-    const target = pathStr.endsWith('/') ? pathStr.slice(0, -1) : pathStr;
-
-    // Check if it's a valid directory in current path
-    const currentDir = getDirContent(currentPath);
-    if (currentDir && currentDir[target] && currentDir[target].type === 'dir') {
-      return [...currentPath, target];
-    }
-
-    // Check if it's a valid directory in root (absolute-ish)
-    if (virtualFS.root[target] && virtualFS.root[target].type === 'dir') {
-      return [target];
-    }
-
-    return null;
+  const syncCaret = () => {
+    const el = inputRef.current;
+    if (!el) return;
+    setCaret(el.selectionStart);
+    setSelecting(el.selectionStart !== el.selectionEnd);
   };
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [history]); // Only scroll on history changes, not when suggestions appear
+  // Programmatic edits (history, completion) place the caret in a layout
+  // effect, before the next keystroke can land. A deferred frame here once
+  // let fast typing slip in ahead of the caret move.
+  const pendingCaret = useRef(null);
+  const setLine = (text, at = text.length) => {
+    setInput(text);
+    setCaret(at);
+    setSelecting(false);
+    pendingCaret.current = at;
+  };
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (pendingCaret.current === null || !el) return;
+    el.setSelectionRange(pendingCaret.current, pendingCaret.current);
+    pendingCaret.current = null;
+  });
 
-  // Detect if menu should appear above or below based on available space
-  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0, above: false });
+  const ghost = (() => {
+    if (!input || ghostOff || menu || caret !== input.length) return '';
+    const { start, items } = complete(input);
+    const word = input.slice(start);
+    if (!word || !items.length) return '';
+    const best = items[0][0];
+    return best.toLowerCase().startsWith(word.toLowerCase()) && best.length > word.length ? best.slice(word.length) : '';
+  })();
 
-  useEffect(() => {
-    if (activeSuggestions.length > 0 && inputRef.current && terminalRef.current) {
-      const inputRect = inputRef.current.getBoundingClientRect();
-      const terminalRect = terminalRef.current.getBoundingClientRect();
-      const spaceBelow = terminalRect.bottom - inputRect.bottom;
+  const push = (cmd, out) => {
+    const id = ++entryId;
+    setEntries(list => [...list, { id, cmd, out }]);
+    return id;
+  };
+  const fill = (id, out) => setEntries(list => list.map(e => (e.id === id ? { ...e, out } : e)));
 
-      // Calculate position relative to terminal container
-      const inputTop = inputRect.top - terminalRect.top;
-      const inputBottom = inputRect.bottom - terminalRect.top;
+  const appLink = (key, label) => (
+    <button type="button" className="term-link" onClick={() => osRef.current.openApp(key)}>{label}</button>
+  );
 
-      // Calculate text width to position menu after the typed text
-      const canvas = document.createElement('canvas');
-      const context = canvas.getContext('2d');
-      if (context) {
-        context.font = '14px monospace'; // Match terminal font
-        const promptText = getPrompt() + ' ';
-        const textWidth = context.measureText(promptText + input).width;
-        const leftPosition = Math.max(10, textWidth + 10); // At least 10px from left
+  // Returns the output node, or undefined for no output.
+  const run = (line, id) => {
+    const { openApp, closeApp, updateOSTheme, osTheme, setWindowMode, windowMode, isMobile,
+      dotsOn, setDotsOn, soundEnabled, toggleSound } = osRef.current;
+    const [first, ...rest] = line.split(/\s+/);
+    const cmd = ALIASES[first.toLowerCase()] || first.toLowerCase();
+    const args = line.slice(first.length).trim();
 
-        // If less than 200px space below, show above
-        const shouldShowAbove = spaceBelow < 200;
-
-        setMenuAbove(shouldShowAbove);
-        setMenuPosition({
-          top: shouldShowAbove ? inputTop - 10 : inputBottom + 5,
-          left: leftPosition,
-          above: shouldShowAbove
-        });
-      }
-    }
-  }, [activeSuggestions, input, getPrompt]);
-
-  // Scroll selected suggestion into view
-  useEffect(() => {
-    if (suggestionIndex >= 0 && suggestionRefs.current[suggestionIndex]) {
-      suggestionRefs.current[suggestionIndex].scrollIntoView({
-        behavior: 'smooth',
-        block: 'nearest'
-      });
-    }
-  }, [suggestionIndex]);
-
-  // Ghost text — pure derivation from input + path (only when no menu is open)
-  const ghostSuggestion = useMemo(() => {
-    if (!input || activeSuggestions.length > 0) return "";
-    const lowerInput = input.toLowerCase();
-    const currentDir = getDirContent(currentPath);
-    const currentItems = currentDir ? Object.keys(currentDir) : [];
-
-    if (lowerInput.startsWith('cd ')) {
-      const query = lowerInput.slice(3);
-      const dirs = currentItems.filter(k => currentDir[k].type === 'dir');
-      const match = dirs.find(d => d.startsWith(query));
-      if (match && match !== query) return match.slice(query.length);
-    } else if (lowerInput.startsWith('ls ')) {
-      const query = lowerInput.slice(3);
-      const match = currentItems.find(item => item.startsWith(query));
-      if (match && match !== query) return match.slice(query.length);
-    } else if (!lowerInput.includes(' ')) {
-      const match = [...commands, ...currentItems].find(item => item.startsWith(lowerInput));
-      if (match && match !== lowerInput) return match.slice(lowerInput.length);
-    }
-    return "";
-  }, [input, currentPath, activeSuggestions]);
-
-  const executeCommand = (cmdLine) => {
-    const newHistory = [...history, { type: 'input', text: cmdLine, prompt: getPrompt() }];
-
-    if (cmdLine) {
-      setCommandHistory(prev => [...prev, cmdLine]);
-      setHistoryIndex(-1);
-    }
-
-    const parts = cmdLine.split(' ');
-    const cmd = parts[0].toLowerCase();
-    const args = parts.slice(1).join(' ');
-
-    let response = "";
-    const currentDir = getDirContent(currentPath);
-
-    if (cmd === 'help') {
-      response = "Available commands:\n  ls [dir]      - List contents\n  cd [dir]      - Change directory\n  clear         - Clear terminal\n  whoami        - Display user info\n  neofetch      - System info (try it!)\n  theme [name]  - Change OS theme\n  resume        - Open my resume (PDF)\n  date          - Show current date/time\n  echo [text]   - Print text\n  history       - Show command history\n  cowsay [text] - A cow says things\n  exit          - Close terminal\n  [name]        - Run app or open file\n\nGames:\n  snake         - Play Snake\n  2048          - Play 2048 puzzle\n  tictactoe     - Play Tic-Tac-Toe\n  maze          - Play Maze Runner\n  tetris        - Play Tetris\n\nTip: Use Tab for auto-completion, ↑↓ for command history.\nPsst... there might be a few hidden commands. ☕";
-    }
-    else if (cmd === 'neofetch') {
-      response = (
-        <div style={{ display: 'flex', gap: '20px', alignItems: 'flex-start', padding: '4px 0' }}>
-          <pre style={{ margin: 0, color: 'var(--os-theme-accent, #3daee9)', flexShrink: 0, fontSize: '10px', lineHeight: '1.35', userSelect: 'text' }}>{[
-            ' ██████╗ ███████╗',
-            '██╔══██╗██╔════╝',
-            '███████║███████╗ ',
-            '██╔══██║╚════██║ ',
-            '██║  ██║███████║ ',
-            '╚═╝  ╚═╝╚══════╝ ',
-          ].join('\n')}</pre>
-          <div style={{ fontSize: '12px', lineHeight: '1.75', userSelect: 'text' }}>
-            <div style={{ marginBottom: '2px' }}>
-              <span style={{ color: 'var(--os-theme-accent, #3daee9)', fontWeight: 700 }}>abhinav</span>
-              <span style={{ color: '#444' }}>@</span>
-              <span style={{ color: 'var(--os-theme-accent, #3daee9)', fontWeight: 700 }}>AbhinavOS</span>
-            </div>
-            <div style={{ color: '#333', marginBottom: '4px' }}>{'─'.repeat(22)}</div>
-            {[
-              ['OS',      'AbhinavOS v6.0 Aurora (React + Vite)'],
-              ['Host',    'Portfolio · abhinavsharma.cc'],
-              ['Shell',   'AbhinavSH 1.0'],
-              ['Degree',  'Software Engineering (Hons)'],
-              ['WAM',     '74 · Distinction Average'],
-              ['Role',    'Research Assistant · IoT Security'],
-              ['Research', 'APT detection · ICONIP 2026'],
-              ['Stack',   'Python · JS · C++ · C#'],
-              ['Skills',  'Security · ML · IoT · Web'],
-              ['Status',  'Open to grad / research roles 🟢'],
-            ].map(([k, v]) => (
-              <div key={k}>
-                <span style={{ color: 'var(--os-theme-accent, #3daee9)', display: 'inline-block', minWidth: '52px' }}>{k}:</span>
-                <span style={{ color: '#bbb' }}>{v}</span>
-              </div>
-            ))}
-            <div style={{ marginTop: '8px', display: 'flex', gap: '5px' }}>
-              {['#1a1a1a','#e74c3c','#2ecc71','#f1c40f','var(--os-theme-accent, #3daee9)','#9b59b6','#bbb','#fff'].map(c => (
-                <div key={c} style={{ width: '16px', height: '16px', borderRadius: '4px', background: c, border: '1px solid rgba(255,255,255,0.08)' }} />
+    switch (cmd) {
+      case 'help': {
+        if (args) {
+          const row = HELP.flatMap(([, rows]) => rows).find(([usage]) => usage.split(' ')[0] === (ALIASES[args] || args));
+          return row ? <Rows rows={[row]} /> : <Err>help: no command named &apos;{args}&apos;</Err>;
+        }
+        // One grid for every group, so the description column lines up.
+        return (
+          <>
+            <div className="term-rows">
+              {HELP.map(([label, rows]) => (
+                <React.Fragment key={label}>
+                  <div className="label term-heading">{label}</div>
+                  {rows.map(([usage, desc]) => (
+                    <React.Fragment key={usage}>
+                      <span className="term-key">{usage}</span>
+                      <span className="term-val">{desc}</span>
+                    </React.Fragment>
+                  ))}
+                </React.Fragment>
               ))}
             </div>
+            <Muted>Tab completes commands and app names. Up and Down recall commands.</Muted>
+          </>
+        );
+      }
+
+      case 'ls': {
+        const groups = [['My work', PROJECTS], ['Apps', TOOL_KEYS], ['Games', [...GAMES, 'signal_courier']], ['Pages on the main site', SITE_LINKS]];
+        return (
+          <>
+            {groups.map(([label, keys]) => (
+              <Group key={label} label={label}>
+                <Rows rows={keys.map(k => [appLink(k, typed(k)), <span className="term-muted">{titleOf(k)}</span>])} />
+              </Group>
+            ))}
+            <Muted>Click a name, or type open &lt;name&gt;.</Muted>
+          </>
+        );
+      }
+
+      case 'open': {
+        if (!args) return <Err>open: which app? Try ls.</Err>;
+        const key = resolveApp(args);
+        if (!key) return <Err>open: no app named &apos;{args}&apos;. Try ls.</Err>;
+        openApp(key);
+        return <div>Opening {titleOf(key)}.</div>;
+      }
+
+      case 'game': {
+        if (!args) {
+          return <Rows rows={GAMES.map(k => [appLink(k, shortName(k)), <span className="term-muted">{titleOf(k)}</span>])} />;
+        }
+        const key = resolveGame(args);
+        if (!key) return <Err>game: no game named &apos;{args}&apos;. Try: {GAMES.map(shortName).join(', ')}</Err>;
+        openApp(key);
+        return <div>Opening {titleOf(key)}.</div>;
+      }
+
+      case 'drive':
+        // Navigates to /game; the line shows while the page unloads.
+        setTimeout(() => osRef.current.openApp('signal_courier'), 150);
+        return <div>Starting the car.</div>;
+
+      case 'about':
+        return (
+          <>
+            <div className="term-strong">{USER_PROFILE.name}</div>
+            <div>{USER_PROFILE.headline}</div>
+            <div className="term-muted">{EDUCATION.degree}, {EDUCATION.date}</div>
+            <div className="term-muted">{USER_PROFILE.location}</div>
+          </>
+        );
+
+      case 'projects':
+        return (
+          <>
+            <Rows rows={PROJECTS.map(k => [appLink(k, typed(k)), <span className="term-muted">{titleOf(k)}</span>])} />
+            <Muted>Click a name, or type open &lt;name&gt;.</Muted>
+          </>
+        );
+
+      case 'skills':
+        return <Rows rows={SKILL_GROUPS.map(g => [g.label, g.items.join(', ')])} />;
+
+      case 'experience':
+        return (
+          <div className="term-stack">
+            {WORK_EXPERIENCE.map(job => (
+              <div key={job.role}>
+                <div className="term-strong">{job.role}</div>
+                <div className="term-muted">{job.org}, {job.date}</div>
+              </div>
+            ))}
           </div>
-        </div>
-      );
-    }
-    else if (cmd === 'ls') {
-      let targetDir = currentDir;
+        );
 
-      if (args) {
-        const resolved = resolvePath(args);
-        if (resolved) {
-          targetDir = getDirContent(resolved);
-        } else {
-          response = `ls: cannot access '${args}': No such directory`;
-          targetDir = null;
-        }
+      case 'contact':
+        return (
+          <Rows rows={[
+            ['email', <a className="term-link" href={`mailto:${USER_PROFILE.email}`}>{USER_PROFILE.email}</a>],
+            ['linkedin', <a className="term-link" href={USER_PROFILE.linkedin} target="_blank" rel="noopener noreferrer">{bareUrl(USER_PROFILE.linkedin)}</a>],
+            ['github', <a className="term-link" href={USER_PROFILE.github} target="_blank" rel="noopener noreferrer">{bareUrl(USER_PROFILE.github)}</a>],
+          ]} />
+        );
+
+      case 'resume': {
+        const a = document.createElement('a');
+        a.href = '/resume.pdf';
+        a.download = 'Abhinav-Sharma-resume.pdf';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        return <div>Downloading <a className="term-link" href="/resume.pdf" download="Abhinav-Sharma-resume.pdf">resume.pdf</a>.</div>;
       }
 
-      if (targetDir) {
-        const sortedKeys = Object.keys(targetDir).sort((a, b) => {
-          const itemA = targetDir[a];
-          const itemB = targetDir[b];
-          // Directories last
-          if (itemA.type !== 'dir' && itemB.type === 'dir') return -1;
-          if (itemA.type === 'dir' && itemB.type !== 'dir') return 1;
-          // Alphabetical
-          return a.localeCompare(b);
-        });
+      case 'theme': {
+        if (!args) {
+          return (
+            <>
+              <Rows rows={THEME_ORDER.map(k => [
+                k,
+                <span>{THEMES[k].name} <span className="term-muted">{THEMES[k].mode}{k === osTheme ? ', current' : ''}</span></span>,
+              ])} />
+              <Muted>Type theme &lt;name&gt; to switch.</Muted>
+            </>
+          );
+        }
+        const key = matchThemeKey(args);
+        if (!key) return <Err>theme: no colours named &apos;{args}&apos;. Try: {THEME_ORDER.join(', ')}</Err>;
+        updateOSTheme(key);
+        return <div>The colours are now {THEMES[key].name}.</div>;
+      }
 
-        const items = sortedKeys.map(key => {
-          const item = targetDir[key];
-          return item.type === 'dir' ? `${key}/` : key;
-        });
-        response = items.length > 0 ? items.join('  ') : "(empty)";
+      case 'tile':
+      case 'float': {
+        if (args) return <Err>{cmd}: takes no arguments</Err>;
+        setWindowMode(cmd);
+        const note = isMobile ? ' Phones always show one window at a time.' : '';
+        if (windowMode === cmd) return <div>Windows already {cmd === 'tile' ? 'tile' : 'float'}.{note}</div>;
+        return <div>{cmd === 'tile' ? 'Windows now tile side by side.' : 'Windows now float.'}{note}</div>;
       }
-    }
-    else if (cmd === 'clear') {
-      setHistory([]);
-      setInput("");
-      setActiveSuggestions([]);
-      return;
-    }
-    else if (cmd === 'exit') {
-      closeApp('terminal');
-      return;
-    }
-    else if (cmd === 'cd') {
-      if (!args || args === '~') {
-        setCurrentPath([]);
-      } else {
-        const resolved = resolvePath(args);
-        if (resolved) {
-          setCurrentPath(resolved);
-        } else {
-          response = `cd: ${args}: No such directory`;
-        }
-      }
-    }
-    else if (cmd === 'whoami') {
-      response = "Abhinav Sharma - Software Engineer\nFull Stack Developer | AI Enthusiast";
-    }
-    else if (cmd === 'date') {
-      response = new Date().toString();
-    }
-    else if (cmd === 'echo') {
-      response = args || "";
-    }
-    else if (cmd === 'history') {
-      response = commandHistory.length > 0
-        ? commandHistory.map((c, i) => `  ${String(i + 1).padStart(3)}  ${c}`).join('\n')
-        : "(no history yet)";
-    }
-    else if (cmd === 'resume') {
-      window.open('/resume.pdf', '_blank', 'noopener,noreferrer');
-      response = "Opening resume.pdf...";
-    }
-    else if (cmd === 'cowsay') {
-      const msg = args || "Hire Abhinav!";
-      const border = '-'.repeat(msg.length + 2);
-      response = ` ${border}\n< ${msg} >\n ${border}\n        \\   ^__^\n         \\  (oo)\\_______\n            (__)\\       )\\/\\\n                ||----w |\n                ||     ||`;
-    }
-    else if (cmd === 'sudo') {
-      response = "abhinav is not in the sudoers file.\nThis incident will be reported. 😉";
-    }
-    else if (cmd === 'coffee' || cmd === 'brew') {
-      response = "      ( (\n       ) )\n    ........\n    |      |]\n    \\      /\n     `----'\n\nError 418: I'm a teapot. But here's a virtual coffee anyway. ☕";
-    }
-    else if (cmd === 'rm') {
-      response = args.includes('-rf') ? "Nice try. This OS is read-only for visitors. 🛡️" : `rm: cannot remove '${args}': Permission denied`;
-    }
-    else if (cmd === 'theme') {
-      const themeName = args.trim();
-      if (themeName && THEMES[themeName]) {
-        updateOSTheme(themeName);
-        response = `Theme changed to: ${THEMES[themeName].name}`;
-      } else {
-        response = 'Available themes: ' + Object.keys(THEMES).join(', ');
-      }
-    }
-    // Game Commands
-    else if (cmd === 'snake') {
-      openApp('game_snake');
-      response = "Launching Snake...";
-    }
-    else if (cmd === '2048') {
-      openApp('game_2048');
-      response = "Launching 2048...";
-    }
-    else if (cmd === 'tictactoe') {
-      openApp('game_tictactoe');
-      response = "Launching Tic-Tac-Toe...";
-    }
-    else if (cmd === 'maze') {
-      openApp('game_maze');
-      response = "Launching Maze Runner...";
-    }
-    else if (cmd === 'tetris') {
-      openApp('game_tetris');
-      response = "Launching Tetris...";
-    }
-    // Direct Execution
-    else if (currentDir && currentDir[cmdLine]) {
-      const item = currentDir[cmdLine];
-      if (item.type === 'app' || item.type === 'file') {
-        if (item.appId) {
-          openApp(item.appId);
-          response = `Opening ${cmdLine}...`;
-        } else if (item.action) {
-          item.action();
-          response = `Executing ${cmdLine}...`;
-        } else if (item.content) {
-          response = item.content;
-        }
-      } else if (item.type === 'dir') {
-        if (item.appId) {
-          openApp(item.appId);
-          response = `Opening ${cmdLine} in File Manager...`;
-        }
-      }
-    }
-    else if (cmdLine !== "") {
-      response = `Command not found: ${cmdLine}`;
-    }
 
-    if (response) newHistory.push({ type: 'output', text: response });
-    setHistory(newHistory);
-    setInput("");
-    setActiveSuggestions([]);
+      case 'robot': // it used to live on the desktop
+        openApp('proj_robot');
+        return <div>Opening {titleOf('proj_robot')}.</div>;
+
+      case 'dots':
+      case 'sound': {
+        const on = cmd === 'sound' ? soundEnabled : dotsOn;
+        const name = cmd === 'sound' ? 'Sound is' : 'The dots are';
+        const a = args.toLowerCase();
+        if (!a) return <div>{name} {on ? 'on' : 'off'}. Type {cmd} {on ? 'off' : 'on'} to change that.</div>;
+        if (a !== 'on' && a !== 'off') return <Err>{cmd}: use {cmd} on or {cmd} off</Err>;
+        if ((a === 'on') !== on) { if (cmd === 'sound') toggleSound(); else setDotsOn(a === 'on'); }
+        return <div>{name} {a}.</div>;
+      }
+
+      case 'history':
+        return <Rows quietKeys rows={[...past, line].map((c, i) => [String(i + 1).padStart(3), c])} />;
+
+      case 'date':
+        return <div>{new Date().toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'long' })}</div>;
+
+      case 'now': {
+        const d = new Date();
+        return <Rows rows={[['iso', d.toISOString()], ['epoch', String(Math.floor(d.getTime() / 1000))]]} />;
+      }
+
+      case 'echo':
+        return args ? <div>{args}</div> : undefined;
+
+      case 'uuid':
+        if (!globalThis.crypto?.randomUUID) return <Err>uuid: needs a secure (https) page</Err>;
+        return <div>{crypto.randomUUID()}</div>;
+
+      case 'sha256':
+        if (!args) return <Err>sha256: give it some text, e.g. sha256 hello</Err>;
+        if (!globalThis.crypto?.subtle) return <Err>sha256: needs a secure (https) page</Err>;
+        sha256(args).then(hex => fill(id, <div>{hex}</div>), () => fill(id, <Err>sha256: could not hash that</Err>));
+        return <Muted>hashing</Muted>;
+
+      case 'chirp': {
+        if (!args) return <Err>chirp: give it some text, e.g. chirp hello</Err>;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return <Err>chirp: this browser has no Web Audio</Err>;
+        const ctx = new AC();
+        playChirp(args, ctx).then(({ bytes, ms, payload }) => fill(id, (
+          <div>
+            <div>{bytes} bytes, {(ms / 1000).toFixed(2)} s on air, 1.4 to 3.4 kHz</div>
+            <div className="term-muted">payload chirps, each bar is one cyclic shift</div>
+            <div>{payload}</div>
+            <div className="term-muted">To decode it, open this page on another device and press Listen in the same tool. <button type="button" className="term-link" onClick={() => osRef.current.openApp('skills', { initialTool: 'chirp', toolText: args, toolRequest: {} })}>Open Text to sound</button></div>
+          </div>
+        )), () => { ctx.close(); fill(id, <Err>chirp: could not play that</Err>); });
+        return <Muted>encoding</Muted>;
+      }
+
+      case 'base64': {
+        const decode = rest[0] === '-d' || rest[0] === '--decode';
+        const text = decode ? args.replace(/^(-d|--decode)\s*/, '') : args;
+        if (!text) return <Err>base64: give it some text, e.g. base64 hello</Err>;
+        if (!decode) return <div>{toBase64(text)}</div>;
+        try { return <div>{fromBase64(text)}</div>; } catch { return <Err>base64: that is not valid base64 text</Err>; }
+      }
+
+      case 'clear':
+        return 'clear';
+
+      case 'exit':
+        closeApp('terminal');
+        return undefined;
+
+      default: {
+        const app = resolveApp(line);
+        if (app) {
+          const word = GAMES.includes(app) ? 'game' : 'open';
+          return <Err>{first}: command not found. Did you mean {word} {typed(app)}?</Err>;
+        }
+        const guess = closest(cmd);
+        return <Err>{first}: command not found.{guess ? ` Did you mean ${guess}?` : ' Type help for the list.'}</Err>;
+      }
+    }
   };
 
-  const handleKeyDown = (e) => {
-    // 1. Handle Navigation in Suggestions List
-    if (activeSuggestions.length > 0) {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setSuggestionIndex(prev => (prev + 1) % activeSuggestions.length);
-        return;
-      }
-      if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setSuggestionIndex(prev => (prev - 1 + activeSuggestions.length) % activeSuggestions.length);
-        return;
-      }
-      if (e.key === 'Enter' || e.key === 'Tab') {
-        e.preventDefault();
-        // Enter with nothing highlighted runs the typed command directly —
-        // otherwise every fully-typed command would need Enter twice
-        if (e.key === 'Enter' && suggestionIndex === -1) {
-          executeCommand(input.trim());
-          return;
-        }
-        // If no suggestion is selected, use the first one
-        const selectedIndex = suggestionIndex !== -1 ? suggestionIndex : 0;
-        const selected = activeSuggestions[selectedIndex];
-        // Determine how to append. 
-        // Simple logic: replace the last word or the whole query part
-        const parts = input.split(' ');
-        if (parts.length > 1) {
-          // e.g. "cd pro" -> "cd projects/"
-          parts.pop();
-          const suffix = selected.endsWith('/') ? selected : selected + " ";
-          setInput(parts.join(' ') + " " + suffix);
-        } else {
-          // e.g. "pro" -> "projects/"
-          const suffix = selected.endsWith('/') ? selected : selected + " ";
-          setInput(suffix);
-        }
-        setActiveSuggestions([]);
-        setSuggestionIndex(-1);
-        return;
-      }
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setActiveSuggestions([]);
-        setSuggestionIndex(-1);
-        return;
-      }
-    }
+  const submit = (text = input) => {
+    const line = text.trim();
+    setMenu(null);
+    setGhostOff(false);
+    setPastIndex(-1);
+    setLine('');
+    if (!line) { push('', undefined); return; }
+    const id = ++entryId;
+    const out = run(line, id);
+    setPast(p => [...p, line]);
+    if (out === 'clear') { setEntries([]); return; }
+    setEntries(list => [...list, { id, cmd: line, out }]);
+  };
 
-    // 2. Normal Terminal Key Handling
+  const applyCandidate = (start, value, finish) => {
+    const text = input.slice(0, start) + value + (finish ? ' ' : '');
+    setLine(text);
+  };
+
+  const onTab = (back) => {
+    if (menu) {
+      const n = menu.items.length;
+      const next = back ? (menu.index - 1 + n) % n : (menu.index + 1) % n;
+      applyCandidate(menu.start, menu.items[next][0], false);
+      setMenu({ ...menu, index: next });
+      return;
+    }
+    const { start, items } = complete(input.slice(0, caret));
+    if (!items.length) return;
+    if (items.length === 1) {
+      applyCandidate(start, items[0][0], true);
+      setGhostOff(false);
+      return;
+    }
+    const word = input.slice(start, caret);
+    const common = commonPrefix(items.map(i => i[0]));
+    if (common.length > word.length) setLine(input.slice(0, start) + common);
+    setMenu({ items, index: -1, start });
+  };
+
+  const onKeyDown = (e) => {
+    const ctrl = e.ctrlKey || e.metaKey;
+    const key = e.key.toLowerCase();
+    if (ctrl && key === 'c') {
+      const el = e.currentTarget;
+      // Let the browser copy a selection, in the input or in the output above.
+      if (el.selectionStart !== el.selectionEnd || window.getSelection?.()?.toString()) return;
+      e.preventDefault();
+      push(`${input}^C`, undefined);
+      setPastIndex(-1);
+      setMenu(null);
+      setLine('');
+      return;
+    }
+    if (ctrl && key === 'l') {
+      e.preventDefault();
+      setEntries([]);
+      setMenu(null);
+      return;
+    }
+    if (e.key === 'Tab') {
+      if (e.shiftKey && !menu) return; // let keyboard users leave the terminal
+      e.preventDefault();
+      onTab(e.shiftKey);
+      return;
+    }
+    if (menu && e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      setMenu(null);
+      return;
+    }
+    if (menu && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      onTab(e.key === 'ArrowUp');
+      return;
+    }
     if (e.key === 'Enter') {
-      executeCommand(input.trim());
-    }
-    else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      if (commandHistory.length > 0) {
-        const newIndex = historyIndex === -1 ? commandHistory.length - 1 : Math.max(0, historyIndex - 1);
-        setHistoryIndex(newIndex);
-        setInput(commandHistory[newIndex]);
-      }
+      submit();
+      return;
     }
-    else if (e.key === 'ArrowDown') {
+    if ((e.key === 'ArrowRight' || e.key === 'End') && ghost) {
       e.preventDefault();
-      if (historyIndex !== -1) {
-        const newIndex = historyIndex + 1;
-        if (newIndex < commandHistory.length) {
-          setHistoryIndex(newIndex);
-          setInput(commandHistory[newIndex]);
-        } else {
-          setHistoryIndex(-1);
-          setInput("");
-        }
-      }
+      setLine(input + ghost);
+      return;
     }
-    else if (e.key === 'Tab') {
+    if (e.key === 'ArrowUp') {
       e.preventDefault();
-      const lowerInput = input.toLowerCase();
-      const currentDir = getDirContent(currentPath);
-      const currentItems = currentDir ? Object.keys(currentDir) : [];
-
-      // If ghost suggestion exists and no list active, take it
-      if (ghostSuggestion && activeSuggestions.length === 0) {
-        setInput(input + ghostSuggestion);
-        return;
-      }
-
-      // Calculate matches for list
-      let matches = [];
-      let prefix = "";
-
-      if (lowerInput.startsWith('cd ')) {
-        prefix = lowerInput.slice(3);
-        const dirs = currentItems.filter(k => currentDir[k].type === 'dir');
-        matches = dirs.filter(d => d.startsWith(prefix)).map(d => `${d}/`);
-      }
-      else if (lowerInput.startsWith('ls ')) {
-        prefix = lowerInput.slice(3);
-        matches = currentItems.filter(i => i.startsWith(prefix)).map(i => currentDir[i].type === 'dir' ? `${i}/` : i);
-      }
-      else {
-        prefix = lowerInput;
-        const allPossibilities = [...commands, ...currentItems];
-        matches = allPossibilities.filter(item => item.startsWith(prefix)).map(i => {
-          // Add slash if it's a dir in current context
-          if (currentItems.includes(i) && currentDir[i].type === 'dir') return `${i}/`;
-          return i;
-        });
-      }
-
-      if (matches.length > 1) {
-        setActiveSuggestions(matches);
-        setSuggestionIndex(0);
-      } else if (matches.length === 1) {
-        // Auto-complete immediately if only one match
-        const completion = matches[0];
-        const parts = input.split(' ');
-        if (parts.length > 1) {
-          parts.pop();
-          setInput(parts.join(' ') + " " + completion);
-        } else {
-          setInput(completion);
-        }
-      }
+      if (!past.length) return;
+      const i = pastIndex === -1 ? past.length - 1 : Math.max(0, pastIndex - 1);
+      setPastIndex(i);
+      setLine(past[i]);
+      setGhostOff(true);
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (pastIndex === -1) return;
+      const i = pastIndex + 1;
+      setGhostOff(true);
+      if (i < past.length) { setPastIndex(i); setLine(past[i]); } else { setPastIndex(-1); setLine(''); }
     }
   };
 
-
-
-  // If in game mode, render game instead of terminal
-  // These lines are removed as games are now launched as apps
-  // if (gameMode === 'snake') {
-  //   return <SnakeGame />;
-  // }
-  // if (gameMode === '2048') {
-  //   return <Game2048 />;
-  // }
-  // if (gameMode === 'tictactoe') {
-  //   return <TicTacToe />;
-  // }
-  // if (gameMode === 'maze') {
-  //   return <MazeGame />;
-  // }
-
-  const handleInputChange = (e) => {
-    const newValue = e.target.value;
-    setInput(newValue);
-
-    // Update suggestions dynamically as user types
-    if (newValue.trim()) {
-      const lowerInput = newValue.toLowerCase();
-      const currentDir = getDirContent(currentPath);
-      const currentItems = currentDir ? Object.keys(currentDir) : [];
-
-      let matches = [];
-
-      // Check if it's a command with space (like "cd ")
-      if (lowerInput.includes(' ')) {
-        const parts = lowerInput.split(' ');
-        const cmd = parts[0];
-        const query = parts.slice(1).join(' ');
-
-        if (cmd === 'cd') {
-          const dirs = currentItems.filter(k => currentDir[k].type === 'dir');
-          matches = dirs.filter(d => d.startsWith(query)).map(d => `${d}/`);
-        } else if (cmd === 'ls') {
-          matches = currentItems.filter(i => i.startsWith(query)).map(i => currentDir[i].type === 'dir' ? `${i}/` : i);
-        }
-      } else {
-        // No space - match commands or items
-        const allPossibilities = [...commands, ...currentItems];
-        matches = allPossibilities.filter(item => item.startsWith(lowerInput)).map(i => {
-          if (currentItems.includes(i) && currentDir[i].type === 'dir') return `${i}/`;
-          return i;
-        });
-      }
-
-      if (matches.length > 0) {
-        setActiveSuggestions(matches);
-        setSuggestionIndex(-1);
-      } else {
-        setActiveSuggestions([]);
-        setSuggestionIndex(-1);
-      }
-    } else {
-      // Clear suggestions if input is empty
-      setActiveSuggestions([]);
-      setSuggestionIndex(-1);
-    }
+  const onChange = (e) => {
+    const text = e.target.value.replace(/[\r\n]+/g, ' ');
+    setInput(text);
+    setCaret(e.target.selectionStart);
+    setSelecting(false);
+    setMenu(null);
+    const type = e.nativeEvent?.inputType || '';
+    setGhostOff(type.startsWith('delete') || type.startsWith('history'));
   };
+
+  const focusInput = (e) => {
+    if (e.target.closest('a, button, .term-menu')) return;
+    if (window.getSelection?.()?.toString()) return;
+    inputRef.current?.focus();
+  };
+
+  // The block caret sits over the character at the caret, or over a space
+  // (or the first ghost character) at the end of the line.
+  const atEnd = caret >= input.length;
+  const under = atEnd ? (ghost ? ghost[0] : ' ') : input[caret];
+  const ghostRest = atEnd && ghost ? ghost.slice(1) : '';
 
   return (
-    <div
-      className="terminal-window"
-      ref={terminalRef}
-      onClick={(e) => {
-        // Clear suggestions if clicking outside the autocomplete menu
-        if (!e.target.closest('.autocomplete-menu')) {
-          setActiveSuggestions([]);
-          setSuggestionIndex(-1);
-        }
-        inputRef.current?.focus();
-      }}
-    >
-      <div className="terminal-content">
-        {history.map((item, index) => (
-          <div key={index} className="terminal-line">
-            {item.type === 'input' ? (
-              <div className="command-line">
-                <span className="prompt">{item.prompt}</span>
-                <span className="command-text">{item.text}</span>
-              </div>
-            ) : (
-              <div className="output-line" style={{ whiteSpace: typeof item.text === 'string' ? 'pre-wrap' : 'normal' }}>{item.text}</div>
-            )}
-          </div>
-        ))}
-
-        <div className="input-line">
-          <span className="prompt">{getPrompt()}</span>
-          <div className="input-wrapper">
-            <input
-              ref={inputRef}
-              type="text"
-              value={input}
-              onChange={handleInputChange}
-              onKeyDown={handleKeyDown}
-              className="terminal-input"
-              autoFocus
-              spellCheck="false"
-              autoComplete="off"
-            />
-            {/* Ghost Suggestion Overlay */}
-            {ghostSuggestion && (
-              <div className="ghost-suggestion">
-                {input + ghostSuggestion}
-              </div>
-            )}
-          </div>
-        </div>
-        <div ref={bottomRef} />
-      </div>
-
-      {/* Autocomplete Menu */}
-      {activeSuggestions.length > 0 && (
-        <div
-          className={`autocomplete-menu ${menuAbove ? 'menu-above' : 'menu-below'}`}
-          style={{
-            left: `${menuPosition.left}px`,
-            top: `${menuPosition.top}px`,
-            bottom: 'auto',
-            transform: menuPosition.above ? 'translateY(-100%)' : 'none'
-          }}
-        >
-          {activeSuggestions.map((suggestion, index) => (
-            <div
-              key={index}
-              ref={el => suggestionRefs.current[index] = el}
-              className={`suggestion-item ${index === suggestionIndex ? 'active' : ''}`}
-              onClick={() => {
-                setInput(suggestion);
-                setActiveSuggestions([]);
-                inputRef.current?.focus();
-              }}
-            >
-              {suggestion}
-              {/* Show type hint if available */}
-              {virtualFS.root[suggestion] && (
-                <span className="type-hint">
-                  {virtualFS.root[suggestion].type === 'dir' ? '/' : ''}
-                </span>
+    <div className="app term" ref={rootRef} onClick={focusInput}>
+      <div className="term-in">
+        <div className="term-log" role="log" aria-live="polite" aria-label="Terminal output">
+          {entries.map(({ id, cmd, out }) => (
+            <div key={id} className="term-entry">
+              {cmd !== undefined && (
+                <div className="term-cmd"><Prompt /><span className="term-typed">{cmd}</span></div>
               )}
+              {out && <div className="term-out">{out}</div>}
             </div>
           ))}
         </div>
-      )}
+
+        {entries.length === 1 && entries[0].cmd === undefined && (
+          <div className="term-try">
+            {TRY.map(line => (
+              <button key={line} type="button" onClick={() => { submit(line); if (!isCoarsePointer) inputRef.current?.focus(); }}>{line}</button>
+            ))}
+          </div>
+        )}
+
+        <div className="term-line">
+          <Prompt live />
+          <div className="term-field">
+            <div className={`term-mirror${focused ? ' is-focused' : ''}${selecting ? ' is-selecting' : ''}`} aria-hidden="true">
+              {input.slice(0, caret)}
+              <span className="term-caret">{under}</span>
+              {atEnd ? '' : input.slice(caret + 1)}
+              {ghostRest && <span className="term-ghost">{ghostRest}</span>}
+            </div>
+            <textarea
+              ref={inputRef}
+              className="term-input"
+              rows={1}
+              value={input}
+              aria-label="Terminal command"
+              onChange={onChange}
+              onKeyDown={onKeyDown}
+              onSelect={syncCaret}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              autoFocus={!isCoarsePointer}
+              spellCheck="false"
+              autoComplete="off"
+              autoCapitalize="off"
+              autoCorrect="off"
+              enterKeyHint="send"
+            />
+          </div>
+        </div>
+
+        {menu && (
+          <div className="term-menu" role="listbox" aria-label="Completions" ref={menuRef}>
+            {menu.items.map(([value, note], i) => (
+              <div
+                key={value}
+                role="option"
+                aria-selected={i === menu.index}
+                className={i === menu.index ? 'term-opt is-on' : 'term-opt'}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  applyCandidate(menu.start, value, true);
+                  setMenu(null);
+                  setGhostOff(false);
+                  inputRef.current?.focus();
+                }}
+              >
+                <span>{value}</span>
+                {note && <span className="term-muted">{note}</span>}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
-}
+};
 
 export default Terminal;

@@ -1,133 +1,114 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import Icon from '../Icon';
+import { isCoarsePointer } from '../../utils/swipe';
+import './notepad.css';
+
+const KEY = 'notepad_content';
+const read = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
 
 const Notepad = () => {
-  const [content, setContent] = useState(() => localStorage.getItem('notepad_content') || '');
-  const [lastSaved, setLastSaved] = useState(null);
-  const [statusMsg, setStatusMsg] = useState('');
+  const [content, setContent] = useState(read);
+  const [saved, setSaved] = useState(content);
+  const [failed, setFailed] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [pos, setPos] = useState(0);
+  const textRef = useRef(null);
+  const keepRef = useRef(null);
 
-  const handleSave = () => {
-    localStorage.setItem('notepad_content', content);
-    setLastSaved(new Date());
-    setStatusMsg('Saved!');
-    setTimeout(() => setStatusMsg(''), 2000);
-  };
+  // The Clear confirmation takes focus so Enter/Escape answer it.
+  useEffect(() => { if (confirmClear) keepRef.current?.focus(); }, [confirmClear]);
 
-  const handleClear = () => {
-    if (window.confirm('Are you sure you want to clear your notes?')) {
-      setContent('');
-      localStorage.removeItem('notepad_content');
-      setStatusMsg('Cleared');
-      setTimeout(() => setStatusMsg(''), 2000);
+  const save = () => {
+    try {
+      localStorage.setItem(KEY, content);
+      setSaved(content);
+      setFailed(false);
+    } catch {
+      setFailed(true);
     }
   };
 
-  const handleDownload = () => {
-    const element = document.createElement('a');
-    const file = new Blob([content], { type: 'text/plain' });
-    element.href = URL.createObjectURL(file);
-    element.download = 'note.txt';
-    document.body.appendChild(element);
-    element.click();
-    document.body.removeChild(element);
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([content], { type: 'text/plain' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'note.txt';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
   };
 
-  const handleKeyDown = (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+  const clear = () => {
+    setConfirmClear(false);
+    setContent('');
+    setSaved('');
+    setPos(0);
+    try { localStorage.removeItem(KEY); } catch { /* nothing stored */ }
+    textRef.current?.focus();
+  };
+
+  const onKeyDown = (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
       e.preventDefault();
-      handleSave();
+      save();
     }
   };
 
-  const wordCount = content.trim() ? content.trim().split(/\s+/).length : 0;
-  const charCount = content.length;
-  const lineCount = content ? content.split('\n').length : 1;
+  const syncPos = (e) => setPos(e.currentTarget.selectionStart);
+
+  const before = content.slice(0, pos);
+  const line = before.split('\n').length;
+  const col = pos - before.lastIndexOf('\n');
+  const words = content.trim() ? content.trim().split(/\s+/).length : 0;
+  const dirty = content !== saved;
+  const state = failed ? 'Not saved: storage is blocked' : dirty ? 'Edited' : 'Saved';
 
   return (
-    <div style={{
-      height: '100%',
-      display: 'flex',
-      flexDirection: 'column',
-      background: 'var(--os-theme-bg)',
-      color: 'var(--os-theme-text)',
-    }}>
-      {/* Toolbar */}
-      <div style={{
-        padding: '8px 12px',
-        display: 'flex',
-        gap: '8px',
-        borderBottom: '1px solid rgba(255,255,255,0.1)',
-        background: 'rgba(0,0,0,0.2)',
-        alignItems: 'center'
-      }}>
-        <button onClick={handleSave} style={btnStyle} className="notepad-btn" title="Ctrl+S">
-          💾 Save
-        </button>
-        <button onClick={handleDownload} style={btnStyle} className="notepad-btn">
-          ⬇️ Download
-        </button>
-        <button onClick={handleClear} style={btnStyle} className="notepad-btn">
-          🗑️ Clear
-        </button>
-        <div style={{ flex: 1 }} />
-        <div style={{ fontSize: '12px', opacity: 0.6, fontStyle: 'italic' }}>
-          {statusMsg || (lastSaved ? `Saved ${lastSaved.toLocaleTimeString()}` : 'Unsaved')}
-        </div>
+    <div className="app np">
+      <div className="np-bar">
+        <span className="np-file">note.txt</span>
+        <span className={`np-state ${dirty || failed ? ' is-dirty' : ''}`} role="status">{state}</span>
+        <span className="np-actions">
+          {confirmClear ? (
+            <span className="np-confirm" role="group" aria-label="Clear the note?">
+              <span className="np-ask">Clear all?</span>
+              <button type="button" className="btn btn--quiet np-danger" onClick={clear}>Clear</button>
+              <button type="button" className="btn btn--quiet" ref={keepRef} onClick={() => { setConfirmClear(false); textRef.current?.focus(); }}
+                onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setConfirmClear(false); textRef.current?.focus(); } }}>Keep</button>
+            </span>
+          ) : (
+            <>
+              <button type="button" className="btn btn--quiet" onClick={save} title="Save (Ctrl+S)" aria-label="Save"><Icon name="save" size={16} /><span className="np-lbl">Save</span></button>
+              <button type="button" className="btn btn--quiet" onClick={download} title="Download note.txt" aria-label="Download"><Icon name="download" size={16} /><span className="np-lbl">Download</span></button>
+              <button type="button" className="btn btn--quiet" onClick={() => (content || saved ? setConfirmClear(true) : null)} disabled={!content && !saved}
+                title="Clear" aria-label="Clear">
+                <Icon name="trash" size={16} /><span className="np-lbl">Clear</span>
+              </button>
+            </>
+          )}
+        </span>
       </div>
 
-      {/* Editor Area */}
       <textarea
+        ref={textRef}
+        className="np-text"
         value={content}
-        onChange={(e) => setContent(e.target.value)}
-        onKeyDown={handleKeyDown}
-        style={{
-          flex: 1,
-          width: '100%',
-          resize: 'none',
-          border: 'none',
-          background: 'transparent',
-          color: 'inherit',
-          padding: '15px',
-          fontSize: '14px',
-          fontFamily: "'Consolas', 'Monaco', 'Courier New', monospace",
-          lineHeight: '1.6',
-          outline: 'none',
-        }}
-        placeholder="Start typing your awesome ideas here... (Ctrl+S to save)"
-        spellCheck="false"
+        aria-label="Note"
+        placeholder={isCoarsePointer ? 'Write something. Save keeps it in this browser.' : 'Write something. Ctrl+S saves it in this browser.'}
+        spellCheck="true"
+        onChange={(e) => { setContent(e.target.value); setPos(e.target.selectionStart); }}
+        onSelect={syncPos}
+        onKeyDown={onKeyDown}
       />
 
-      {/* Status Bar */}
-      <div style={{
-        padding: '4px 12px',
-        display: 'flex',
-        justifyContent: 'space-between',
-        borderTop: '1px solid rgba(255,255,255,0.08)',
-        background: 'rgba(0,0,0,0.15)',
-        fontSize: '11px',
-        color: 'var(--os-theme-text-secondary, #888)',
-      }}>
-        <span>Ln {lineCount}</span>
-        <span>{wordCount} words · {charCount} chars</span>
+      <div className="np-status" aria-label="Position and counts">
+        <span>Ln {line}, Col {col}</span>
+        <span>{words} {words === 1 ? 'word' : 'words'}</span>
+        <span>{content.length} {content.length === 1 ? 'character' : 'characters'}</span>
       </div>
-
-      <style>{`
-        .notepad-btn:hover {
-          background: rgba(255,255,255,0.1) !important;
-        }
-      `}</style>
     </div>
   );
-};
-
-const btnStyle = {
-  background: 'transparent',
-  border: '1px solid rgba(255,255,255,0.1)',
-  color: 'inherit',
-  padding: '4px 10px',
-  borderRadius: '4px',
-  cursor: 'pointer',
-  fontSize: '12px',
-  transition: 'background 0.2s'
 };
 
 export default Notepad;

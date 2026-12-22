@@ -1,547 +1,259 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useOS } from '../context/OSContext';
+import { appVars } from '../data/apps';
 import { systemSounds } from '../utils/sounds';
-import Terminal from './apps/Terminal';
-import FileExplorer from './apps/FileExplorer';
-import SystemMonitor from './apps/SystemMonitor';
-import UserProfile from './apps/UserProfile';
-import Contact from './apps/Contact';
-import Properties from './apps/Properties';
-import Settings from './apps/Settings';
-import SnakeGame from './games/SnakeGame';
-import Game2048 from './games/Game2048';
-import TicTacToe from './games/TicTacToe';
-import MazeGame from './games/MazeGame';
-import TetrisGame from './games/TetrisGame';
-import Notepad from './apps/Notepad';
+import { getWorkArea, clampDrag, snapZone, snapRect, MIN_W, MIN_H } from '../utils/layout';
+import { createTilt, rise, sink } from '../utils/windowMotion';
+import { prefersReducedMotion } from '../utils/useReducedMotion';
+import AppArt from './AppArt';
+import Icon from './Icon';
+import SnapPreview from './SnapPreview';
+import { VIEWS } from './views';
 
-const ResizeHandle = ({ cursor, top, bottom, left, right, width, height, onMouseDown }) => (
-  <div
-    className="resize-handle"
-    onMouseDown={onMouseDown}
-    style={{
-      position: 'absolute',
-      top, bottom, left, right,
-      width: width || (left !== undefined && right !== undefined ? 'auto' : '10px'),
-      height: height || (top !== undefined && bottom !== undefined ? 'auto' : '10px'),
-      cursor,
-      zIndex: 20
-    }}
-  />
+const DRAG_THRESHOLD = 6;
+const RESIZE_DIRS = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
+const sameRect = (a, b) => a && b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+
+// An app that fails to load (offline, or the site was updated meanwhile)
+// says so inside its own window.
+class AppBoundary extends React.Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="app app-pad win-failed" role="alert">
+        <p className="h2">This app did not load.</p>
+        <button type="button" className="btn" onClick={() => window.location.reload()}>Reload the page</button>
+      </div>
+    );
+  }
+}
+
+const ControlButton = ({ label, icon, onClick, danger }) => (
+  <button type="button" className={danger ? 'win-btn win-btn--close' : 'win-btn'}
+    aria-label={label} title={label} onClick={onClick}>
+    <Icon name={icon} size={18} />
+  </button>
 );
 
-const ControlBtn = ({ onClick, icon, isClose, title }) => (
-  <div
-    onClick={onClick}
-    title={title}
-    style={{
-      width: '24px', height: '24px', borderRadius: '4px',
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      cursor: 'pointer', color: '#ccc'
-    }}
-    onMouseEnter={(e) => {
-      e.currentTarget.style.background = isClose ? '#e74c3c' : 'rgba(255,255,255,0.1)';
-      e.currentTarget.style.color = '#fff';
-    }}
-    onMouseLeave={(e) => {
-      e.currentTarget.style.background = 'transparent';
-      e.currentTarget.style.color = '#ccc';
-    }}
-  >
-    <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" strokeWidth="2" fill="none">
-      <path d={icon} />
-    </svg>
-  </div>
-);
+// The app itself. Memoised, so dragging the frame does not redraw it.
+const Content = memo(({ win }) => {
+  const View = VIEWS[win.id];
+  return (
+    <AppBoundary>
+      <Suspense fallback={<div className="app" aria-busy="true" />}><View win={win} /></Suspense>
+    </AppBoundary>
+  );
+});
+Content.displayName = 'Content';
 
-import { THEMES } from '../data/themes';
-import { getLayoutMetrics } from '../utils/layout';
+// slot = { rect, role, z } from computeLayout. role is one of
+// float | max | main | tile | mobile | hidden | closing.
+const Window = ({ win, slot, isActive, tiling }) => {
+  const { focusApp, closeApp, minimizeApp, maximizeApp, setWindowGeometry, makeMainApp, soundEnabled, viewport } = useOS();
+  const { role } = slot;
+  const mobile = role === 'mobile';
+  const movable = role === 'float' || (role === 'max' && !tiling);  // drag and snap (never in tile mode)
+  const resizable = role === 'float';
 
-const Window = ({ win }) => {
-  const { focusApp, closeApp, minimizeApp, maximizeApp, activeId, themeConfig, soundEnabled, snapState, setSnapState, osTheme, isMobile, layoutMode } = useOS();
-  const isActive = activeId === win.id;
-  const [pos, setPos] = useState({ x: win.x, y: win.y, w: win.width, h: win.height });
-  const [isDragging, setIsDragging] = useState(false);
-  const [isResizing, setIsResizing] = useState(false);
-  const [resizeDir, setResizeDir] = useState('');
-  const [isSnapping, setIsSnapping] = useState(false);
-  const [isAnimating, setIsAnimating] = useState(false);
-  const [animationType, setAnimationType] = useState(''); // 'minimize', 'maximize', 'close'
-  // The pop-in only plays once, on first mount. After that the window-opening
-  // class must NOT linger, or it overrides the close/minimize animations.
-  const [entering, setEntering] = useState(true);
+  // The last rect this window had, so a closing tile fades where it stood.
+  const [lastRect, setLastRect] = useState(slot.rect);
+  if (slot.rect && !sameRect(slot.rect, lastRect)) setLastRect(slot.rect);
+
+  // Live geometry while the pointer is dragging or resizing; null otherwise.
+  const [live, setLive] = useState(null);
+  const [snap, setSnap] = useState(null);
+  const gesture = useRef(null);
+
+  const rect = live || slot.rect || lastRect;
+  const { title } = win;
+  const rootRef = useRef(null);
+  const tilt = useRef(null);
+  useEffect(() => () => tilt.current?.stop(), []);
+
+  // It comes out of its icon, and goes back into it when it is put away: the
+  // window stays on screen (`leaving`) until that is over.
+  const hidden = role === 'hidden';
+  const [was, setWas] = useState(hidden);
+  const [leaving, setLeaving] = useState(false);
+  if (was !== hidden) { setWas(hidden); setLeaving(hidden && !prefersReducedMotion()); }
+  useLayoutEffect(() => {
+    if (hidden) return undefined;
+    const run = rise(rootRef.current, win.id);
+    return () => run?.cancel();
+  }, [hidden, win.id]);
+  useLayoutEffect(() => {
+    if (!leaving) return undefined;
+    const run = sink(rootRef.current, win.id);
+    const done = () => setLeaving(false);
+    if (run) run.onfinish = done; else done();
+    return () => run?.cancel();
+  }, [leaving, win.id]);
+
+  // A new window takes the keyboard, unless its app put the cursor somewhere.
   useEffect(() => {
-    const id = setTimeout(() => setEntering(false), 420);
-    return () => clearTimeout(id);
+    if (!rootRef.current?.contains(document.activeElement)) rootRef.current?.focus({ preventScroll: true });
   }, []);
 
-  const dragOffset = useRef({ x: 0, y: 0, w: 0, h: 0, startX: 0, startY: 0 });
-
-  // Helper to convert hex to rgba with opacity
-  const getThemeBackground = (opacity) => {
-    const currentTheme = THEMES[osTheme] || THEMES.default;
-    const hex = currentTheme.bg;
-
-    // Parse hex
-    let r = 0, g = 0, b = 0;
-    if (hex.length === 4) {
-      r = parseInt(hex[1] + hex[1], 16);
-      g = parseInt(hex[2] + hex[2], 16);
-      b = parseInt(hex[3] + hex[3], 16);
-    } else if (hex.length === 7) {
-      r = parseInt(hex.substring(1, 3), 16);
-      g = parseInt(hex.substring(3, 5), 16);
-      b = parseInt(hex.substring(5, 7), 16);
-    }
-
-    return `rgba(${r}, ${g}, ${b}, ${opacity})`;
+  // ── title bar drag ────────────────────────────────────────────────────
+  const onHeaderPointerDown = (e) => {
+    if (e.button !== 0 || !movable || e.target.closest('.win-controls')) return;
+    e.preventDefault(); // no text selection while dragging
+    e.currentTarget.setPointerCapture(e.pointerId);
+    gesture.current = {
+      type: 'drag', started: false,
+      startX: e.clientX, startY: e.clientY,
+      start: { ...slot.rect },
+      fromMax: role === 'max',
+      // where on the title bar the pointer grabbed, as a share of the width
+      ratio: (e.clientX - slot.rect.x) / slot.rect.w,
+    };
   };
 
-  const focusWindow = (e) => {
+  const onHeaderPointerMove = (e) => {
+    const g = gesture.current;
+    if (!g || g.type !== 'drag') return;
+    const dx = e.clientX - g.startX;
+    const dy = e.clientY - g.startY;
+    if (!g.started) {
+      if (Math.hypot(dx, dy) <= DRAG_THRESHOLD) return;
+      g.started = true;
+      document.documentElement.classList.add('is-dragging');
+      if (g.fromMax) {
+        // Leave maximise at the window's own size, keeping the grab point under the pointer.
+        const w = Math.min(win.width, viewport.width);
+        g.start = { x: e.clientX - w * g.ratio, y: g.startY - 14, w, h: win.height };
+        g.startX = e.clientX;
+        g.startY = e.clientY;
+      }
+    }
+    const next = clampDrag({ ...g.start, x: g.start.x + e.clientX - g.startX, y: g.start.y + e.clientY - g.startY }, getWorkArea(viewport));
+    if (!prefersReducedMotion()) (tilt.current ||= createTilt(rootRef.current)).push(e.clientX - (g.lastX ?? g.startX), e.clientY - (g.lastY ?? g.startY));
+    g.lastX = e.clientX; g.lastY = e.clientY;
+    g.rect = next;
+    g.zone = snapZone(e.clientX, e.clientY, viewport);
+    setLive(next);
+    setSnap(g.zone);
+  };
+
+  const endGesture = (e) => {
+    const g = gesture.current;
+    gesture.current = null;
+    tilt.current?.drop();
+    document.documentElement.classList.remove('is-dragging');
+    if (!g || (g.type === 'drag' && !g.started)) return;
+    const cancelled = e.type === 'pointercancel';
+    if (g.type === 'drag' && g.zone && !cancelled) {
+      if (g.zone === 'top') {
+        setWindowGeometry(win.id, g.rect);
+        maximizeApp(win.id);
+      } else {
+        setWindowGeometry(win.id, snapRect(g.zone, getWorkArea(viewport)));
+      }
+    } else if (g.rect && !cancelled) {
+      setWindowGeometry(win.id, g.rect);
+    }
+    setLive(null);
+    setSnap(null);
+  };
+
+  // ── resize (floating only) ────────────────────────────────────────────
+  const onResizeDown = (dir) => (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
     e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
     focusApp(win.id);
+    document.documentElement.classList.add('is-dragging');
+    gesture.current = { type: 'resize', dir, startX: e.clientX, startY: e.clientY, start: { ...slot.rect } };
   };
 
-  const handleClose = (e) => {
-    e.stopPropagation();
-    if (soundEnabled) systemSounds.windowClose();
-    setAnimationType('close');
-    setIsAnimating(true);
-    setTimeout(() => {
-      closeApp(win.id);
-    }, 250);
+  const onResizeMove = (e) => {
+    const g = gesture.current;
+    if (!g || g.type !== 'resize') return;
+    const area = getWorkArea(viewport);
+    const dx = e.clientX - g.startX;
+    const dy = e.clientY - g.startY;
+    let { x, y, w, h } = g.start;
+    const right = x + w;
+    const bottom = y + h;
+    if (g.dir.includes('e')) w = Math.min(Math.max(MIN_W, w + dx), area.x + area.w - x);
+    if (g.dir.includes('s')) h = Math.min(Math.max(MIN_H, h + dy), area.y + area.h - y);
+    if (g.dir.includes('w')) { x = Math.min(Math.max(area.x, x + dx), right - MIN_W); w = right - x; }
+    if (g.dir.includes('n')) { y = Math.min(Math.max(area.y, y + dy), bottom - MIN_H); h = bottom - y; }
+    g.rect = { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+    setLive(g.rect);
   };
 
-  const handleMinimize = (e) => {
-    e.stopPropagation();
+  // ── controls ──────────────────────────────────────────────────────────
+  const onMinimise = () => {
     if (soundEnabled) systemSounds.click();
-    setAnimationType('minimize');
-    setIsAnimating(true);
-    // Let the minimize animation play before unmounting the window
-    setTimeout(() => {
-      minimizeApp(win.id);
-      setIsAnimating(false);
-    }, 140);
+    minimizeApp(win.id);
   };
-
-  const handleMaximize = (e) => {
-    e.stopPropagation();
+  const onMaximise = () => {
     if (soundEnabled) systemSounds.click();
-    if (!win.maximized) {
-      setAnimationType('maximize');
-      setIsAnimating(true);
-      setTimeout(() => {
-        setIsAnimating(false);
-      }, 300);
-    }
     maximizeApp(win.id);
   };
 
-  // --- DRAG LOGIC (With Animated Snap-to-Restore) ---
-  const handleMouseDown = (e) => {
-    if (e.target.closest('.win-controls')) return; // Ignore buttons
-    if (e.target.closest('.resize-handle')) return; // Ignore resize handles
+  const classes = [
+    'win',
+    `win--${leaving ? 'leaving' : role}`,
+    isActive && 'is-active',
+    live && 'is-gesture',
+  ].filter(Boolean).join(' ');
 
-    focusApp(win.id);
-
-    if (win.maximized) {
-      // 1. Calculate Ratio: Where is the mouse on the header? (0.0 to 1.0)
-      const clickRatio = e.clientX / window.innerWidth;
-
-      // 2. Prepare for potential drag (don't restore yet)
-      setIsDragging(true);
-
-      // Store start position and ratio for the threshold check
-      dragOffset.current = {
-        startX: e.clientX,
-        startY: e.clientY,
-        clickRatio: clickRatio,
-        isMaximizedDrag: true // Flag to indicate we are starting from maximized state
-      };
-
-    } else {
-      setIsDragging(true);
-      dragOffset.current = { x: e.clientX - pos.x, y: e.clientY - pos.y, isMaximizedDrag: false };
-    }
-  };
-
-  // --- RESIZE LOGIC ---
-  const handleResizeDown = (e, dir) => {
-    e.stopPropagation();
-    setIsResizing(true);
-    setResizeDir(dir);
-    focusApp(win.id);
-    // Store initial state for delta calculation
-    dragOffset.current = {
-      startX: e.clientX,
-      startY: e.clientY,
-      startW: pos.w,
-      startH: pos.h,
-      startPosX: pos.x,
-      startPosY: pos.y
-    };
-  };
-
-  // --- GLOBAL MOUSE LISTENERS ---
-  useEffect(() => {
-    const handleMouseMove = (e) => {
-      if (isDragging) {
-        // CHECK FOR MAXIMIZED DRAG THRESHOLD
-        if (dragOffset.current.isMaximizedDrag) {
-          const dist = Math.hypot(e.clientX - dragOffset.current.startX, e.clientY - dragOffset.current.startY);
-
-          if (dist > 15) { // Threshold of 15px
-            // Trigger Restore
-            const clickRatio = dragOffset.current.clickRatio;
-            const targetX = e.clientX - (pos.w * clickRatio);
-            const targetY = e.clientY - 15;
-
-            setPos(prev => ({ ...prev, x: targetX, y: targetY }));
-            maximizeApp(win.id);
-            setIsSnapping(true);
-
-            // Switch to normal drag mode
-            dragOffset.current.isMaximizedDrag = false;
-            dragOffset.current.x = pos.w * clickRatio;
-            dragOffset.current.y = 15;
-
-            setTimeout(() => setIsSnapping(false), 50);
-          } else {
-            // Haven't moved enough yet
-            return;
-          }
-        }
-
-        const { menuBar } = getLayoutMetrics(layoutMode);
-        const newX = e.clientX - dragOffset.current.x;
-        // Keep the title bar reachable: below the macOS menu bar, above the viewport bottom
-        const newY = Math.min(
-          window.innerHeight - 50,
-          Math.max(menuBar, e.clientY - dragOffset.current.y)
-        );
-
-        // Enhanced snap detection zones
-        const snapZone = 50;
-        const cornerZone = 100; // Larger zone for corners
-        const screenWidth = window.innerWidth;
-        const screenHeight = window.innerHeight;
-
-        let snapState = null;
-
-        // Corner detection (priority over edge detection)
-        if (e.clientX < cornerZone && e.clientY < cornerZone) {
-          snapState = 'top-left';
-        } else if (e.clientX > screenWidth - cornerZone && e.clientY < cornerZone) {
-          snapState = 'top-right';
-        } else if (e.clientX < cornerZone && e.clientY > screenHeight - cornerZone) {
-          snapState = 'bottom-left';
-        } else if (e.clientX > screenWidth - cornerZone && e.clientY > screenHeight - cornerZone) {
-          snapState = 'bottom-right';
-        }
-        // Edge detection
-        else if (e.clientX < snapZone) {
-          snapState = 'left';
-        } else if (e.clientX > screenWidth - snapZone) {
-          snapState = 'right';
-        } else if (e.clientY < snapZone) {
-          snapState = 'top';
-        }
-
-        // Update global snap state for preview
-        setSnapState(snapState);
-
-        if (snapState) {
-          setIsSnapping(true);
-        } else {
-          setIsSnapping(false);
-        }
-
-        setPos(prev => ({ ...prev, x: newX, y: newY }));
-      }
-      if (isResizing && resizeDir) {
-        const deltaX = e.clientX - dragOffset.current.startX;
-        const deltaY = e.clientY - dragOffset.current.startY;
-
-        setPos(() => {
-          let newX = dragOffset.current.startPosX;
-          let newY = dragOffset.current.startPosY;
-          let newW = dragOffset.current.startW;
-          let newH = dragOffset.current.startH;
-
-          // Horizontal Resizing
-          if (resizeDir.includes('e')) {
-            newW = Math.max(300, dragOffset.current.startW + deltaX);
-          }
-          if (resizeDir.includes('w')) {
-            const maxDelta = dragOffset.current.startW - 300;
-            const validDelta = Math.min(maxDelta, deltaX);
-            newW = dragOffset.current.startW - validDelta;
-            newX = dragOffset.current.startPosX + validDelta;
-          }
-
-          // Vertical Resizing
-          if (resizeDir.includes('s')) {
-            newH = Math.max(200, dragOffset.current.startH + deltaY);
-          }
-          if (resizeDir.includes('n')) {
-            const maxDelta = dragOffset.current.startH - 200;
-            const validDelta = Math.min(maxDelta, deltaY);
-            newH = dragOffset.current.startH - validDelta;
-            newY = dragOffset.current.startPosY + validDelta;
-          }
-
-          return { x: newX, y: newY, w: newW, h: newH };
-        });
-      }
-    };
-
-    const handleMouseUp = () => {
-      // snapState lives in context; it's in this effect's dependency array so the
-      // closure always sees the zone computed by the last mousemove
-      if (isDragging && snapState) {
-        const { menuBar, taskbar } = getLayoutMetrics(layoutMode);
-        const screenWidth = window.innerWidth;
-        // Usable vertical band between menu bar and taskbar
-        const availTop = menuBar;
-        const availH = window.innerHeight - menuBar - taskbar - 8;
-        const snapType = snapState;
-
-        // Clear snap state IMMEDIATELY to hide preview
-        setSnapState(null);
-        setIsSnapping(false);
-
-        // Apply the snap based on type
-        switch (snapType) {
-          case 'left':
-            // Ensure window is not maximized first
-            if (win.maximized) {
-              maximizeApp(win.id); // Toggle to un-maximize
-            }
-            setPos({ x: 0, y: availTop, w: screenWidth / 2, h: availH });
-            break;
-          case 'right':
-            if (win.maximized) {
-              maximizeApp(win.id);
-            }
-            setPos({ x: screenWidth / 2, y: availTop, w: screenWidth / 2, h: availH });
-            break;
-          case 'top':
-            // Only maximize if not already maximized
-            if (!win.maximized) {
-              maximizeApp(win.id);
-            }
-            break;
-          case 'top-left':
-            if (win.maximized) {
-              maximizeApp(win.id);
-            }
-            setPos({ x: 0, y: availTop, w: screenWidth / 2, h: availH / 2 });
-            break;
-          case 'top-right':
-            if (win.maximized) {
-              maximizeApp(win.id);
-            }
-            setPos({ x: screenWidth / 2, y: availTop, w: screenWidth / 2, h: availH / 2 });
-            break;
-          case 'bottom-left':
-            if (win.maximized) {
-              maximizeApp(win.id);
-            }
-            setPos({ x: 0, y: availTop + availH / 2, w: screenWidth / 2, h: availH / 2 });
-            break;
-          case 'bottom-right':
-            if (win.maximized) {
-              maximizeApp(win.id);
-            }
-            setPos({ x: screenWidth / 2, y: availTop + availH / 2, w: screenWidth / 2, h: availH / 2 });
-            break;
-        }
-      }
-
-      setIsDragging(false);
-      setIsResizing(false);
-      setResizeDir(null);
-      setIsSnapping(false);
-    };
-
-    if (isDragging || isResizing) {
-      window.addEventListener('mousemove', handleMouseMove);
-      window.addEventListener('mouseup', handleMouseUp);
-    }
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- pos/win values are captured once per drag gesture; re-binding the listeners on every frame would thrash
-  }, [isDragging, isResizing, resizeDir, snapState, layoutMode]);
-
-  const renderContent = () => {
-    switch (win.type) {
-      case 'terminal': return <Terminal initialInput={win.initialInput} />;
-      case 'explorer': return <FileExplorer />;
-      case 'monitor': return <SystemMonitor />;
-      case 'profile': return <UserProfile />;
-      case 'contact': return <Contact />;
-      case 'properties': return <Properties />;
-      case 'settings':
-        return <Settings initialTab={win.initialTab} />;
-      case 'game_snake':
-        return <SnakeGame />;
-      case 'game_2048':
-        return <Game2048 />;
-      case 'game_tictactoe':
-        return <TicTacToe />;
-      case 'game_maze':
-        return <MazeGame />;
-      case 'game_tetris':
-        return <TetrisGame />;
-      case 'notepad':
-        return <Notepad />;
-      default:
-        return win.content;
-    }
-  };
-
-  if (win.minimized) return null;
-
-  // --- DYNAMIC STYLES ---
-  // The secret sauce for the animation logic
-  const getStyles = () => {
-    // 0. Mobile Force Fullscreen
-    if (isMobile) {
-      return {
-        top: '0px', left: '0px', width: '100vw', height: 'calc(100vh - 60px)', // Leave space for taskbar
-        borderRadius: '0px', border: 'none',
-        transition: 'all 0.3s ease'
-      };
-    }
-
-    // 1. Maximized State — clear the menu bar / taskbar of the active layout
-    if (win.maximized) {
-      const { menuBar, taskbar } = getLayoutMetrics(layoutMode);
-      const top = menuBar + 6;
-      return {
-        top: `${top}px`, left: '6px', width: 'calc(100% - 12px)', height: `calc(100vh - ${top + taskbar + 8}px)`,
-        borderRadius: '12px', border: 'none',
-        transition: 'all 0.4s var(--ease-window)' // Smooth resize to max
-      };
-    }
-
-    // 2. Resizing State (No animations, pure response)
-    if (isResizing) {
-      return {
-        top: pos.y, left: pos.x, width: pos.w, height: pos.h,
-        borderRadius: 'var(--radius)',
-        border: '1px solid var(--glass-border)',
-        boxShadow: '0 25px 50px rgba(0,0,0,0.5)',
-        overflow: 'hidden',
-        background: getThemeBackground(themeConfig.windowOpacity || 0.95),
-        backdropFilter: 'blur(20px)',
-        transition: 'none'
-      };
-    }
-
-    // 3. Dragging State
-    if (isDragging) {
-      return {
-        top: pos.y, left: pos.x, width: pos.w, height: pos.h,
-        borderRadius: 'var(--radius)', border: '1px solid var(--glass-border)',
-        // Critical: If snapping (un-maximizing), animate W/H but not X/Y. 
-        // If normal drag, no animation.
-        transition: isSnapping ? 'width 0.4s var(--ease-window), height 0.4s var(--ease-window)' : 'none'
-      };
-    }
-
-    // 4. Idle State (Floating)
-    return {
-      top: pos.y, left: pos.x, width: pos.w, height: pos.h,
-      borderRadius: 'var(--radius)', border: '1px solid var(--glass-border)',
-      transition: 'all 0.4s var(--ease-window)' // Smooth movement for restore/snap
-    };
-  };
+  const isMax = role === 'max';
 
   return (
-    <div
-      className={`window ${isAnimating ? `window-${animationType}` : entering ? 'window-opening' : ''}`}
-      style={{
-        position: 'absolute',
-        background: getThemeBackground(themeConfig.windowOpacity || 0.95),
-        backdropFilter: 'blur(20px)',
-        // Focused window gets a subtle accent ring; unfocused ones recede
-        boxShadow: isActive
-          ? '0 30px 60px rgba(0,0,0,0.55), 0 0 0 1px color-mix(in srgb, var(--os-theme-accent, #3daee9) 35%, transparent)'
-          : '0 14px 36px rgba(0,0,0,0.35)',
-        display: win.minimized && !isAnimating ? 'none' : 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        zIndex: win.zIndex,
-        fontSize: 'var(--base-font-size, 14px)',
-        ...getStyles()
-      }}
-      onMouseDown={() => focusApp(win.id)}
-      onClick={focusWindow}
-      data-context="window"
-      data-id={win.id}
-    >
-      {/* Header */}
-      <div
-        className="win-header"
-        style={{
-          height: '38px', background: 'var(--os-theme-card-bg, rgba(0,0,0,0.4))', display: 'flex', alignItems: 'center',
-          justifyContent: 'space-between', padding: '0 10px', flexShrink: 0,
-          borderBottom: '1px solid rgba(255,255,255,0.05)',
-          cursor: 'default',
-          userSelect: 'none',
-          transition: 'background 0.5s ease'
-        }}
-        onMouseDown={handleMouseDown}
-        onDoubleClick={() => maximizeApp(win.id)}
+    <>
+      {snap && <SnapPreview rect={snap === 'top' ? getWorkArea(viewport) : snapRect(snap, getWorkArea(viewport))} z={slot.z} />}
+      <section
+        id={`window-${win.id}`}
+        ref={rootRef}
+        className={classes}
+        style={rect ? { ...appVars(win.color), left: rect.x, top: rect.y, width: rect.w, height: rect.h, zIndex: live ? 4500 : slot.z /* above every window, below the bar */ } : appVars(win.color)}
+        tabIndex={-1}
+        inert={hidden || role === 'closing'}
+        aria-hidden={hidden || undefined}
+        aria-label={title}
+        data-context="window"
+        data-id={win.id}
+        data-active={isActive}
+        onPointerDownCapture={() => { if (!isActive) focusApp(win.id); }}
+        onFocus={() => { if (!isActive) focusApp(win.id); }}
       >
-        <div style={{ fontSize: '13px', color: 'var(--os-theme-text, #ddd)', fontWeight: 600, letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '8px', opacity: isActive ? 1 : 0.55, transition: 'color 0.5s ease, opacity 0.2s ease' }}>
-          <img src={win.icon} alt="" width="16" />
-          {win.title}
-        </div>
-
-        <div
-          className="win-controls"
-          style={{ display: 'flex', gap: '6px' }}
-          onMouseDown={(e) => e.stopPropagation()}
+        <header
+          className="win-bar"
+          onPointerDown={onHeaderPointerDown}
+          onPointerMove={onHeaderPointerMove}
+          onPointerUp={endGesture}
+          onPointerCancel={endGesture}
+          onDoubleClick={(e) => { if (!mobile && !e.target.closest('.win-controls')) onMaximise(); }}
         >
-          <ControlBtn onClick={handleMinimize} icon="M6,12 L18,12" title="Minimize" />
-          {!isMobile && (
-            <ControlBtn
-              onClick={handleMaximize}
-              icon={win.maximized
-                ? "M6,8 L6,18 L16,18 L16,8 Z M8,6 L18,6 L18,16"
-                : "M6,6 L18,6 L18,18 L6,18 Z"
-              }
-              title={win.maximized ? "Restore" : "Maximize"}
-            />
-          )}
-          <ControlBtn onClick={handleClose} icon="M6,6 L18,18 M18,6 L6,18" isClose title="Close" />
+          <span className="win-title">
+            <AppArt name={win.id} />
+            <span className="win-title-text">{title}</span>
+          </span>
+          <span className="win-controls">
+            {tiling && role === 'tile' && <ControlButton label="Make main" icon="main" onClick={() => makeMainApp(win.id)} />}
+            {!mobile && <ControlButton label="Minimise" icon="minimise" onClick={onMinimise} />}
+            {!mobile && <ControlButton label={isMax ? 'Restore' : 'Maximise'} icon={isMax ? 'restore' : 'maximise'} onClick={onMaximise} />}
+            <ControlButton label="Close" icon="close" onClick={() => closeApp(win.id)} danger />
+          </span>
+        </header>
+
+        <div className="window-content">
+          <Content win={win} />
         </div>
-      </div>
 
-      <div style={{ flexGrow: 1, overflowY: 'auto', color: '#eee', position: 'relative' }}>
-        {renderContent()}
-      </div>
-
-      {!win.maximized && !isMobile && (
-        <>
-          {/* Corners */}
-          <ResizeHandle cursor="nw-resize" top={0} left={0} onMouseDown={(e) => handleResizeDown(e, 'nw')} />
-          <ResizeHandle cursor="ne-resize" top={0} right={0} onMouseDown={(e) => handleResizeDown(e, 'ne')} />
-          <ResizeHandle cursor="sw-resize" bottom={0} left={0} onMouseDown={(e) => handleResizeDown(e, 'sw')} />
-          <ResizeHandle cursor="se-resize" bottom={0} right={0} onMouseDown={(e) => handleResizeDown(e, 'se')} />
-
-          {/* Sides */}
-          <ResizeHandle cursor="n-resize" top={0} left={10} right={10} height={5} onMouseDown={(e) => handleResizeDown(e, 'n')} />
-          <ResizeHandle cursor="s-resize" bottom={0} left={10} right={10} height={5} onMouseDown={(e) => handleResizeDown(e, 's')} />
-          <ResizeHandle cursor="w-resize" left={0} top={10} bottom={10} width={5} onMouseDown={(e) => handleResizeDown(e, 'w')} />
-          <ResizeHandle cursor="e-resize" right={0} top={10} bottom={10} width={5} onMouseDown={(e) => handleResizeDown(e, 'e')} />
-        </>
-      )}
-    </div>
+        {resizable && RESIZE_DIRS.map(dir => (
+          <span key={dir} className={`win-resize win-resize--${dir}`} aria-hidden="true"
+            onPointerDown={onResizeDown(dir)} onPointerMove={onResizeMove}
+            onPointerUp={endGesture} onPointerCancel={endGesture} />
+        ))}
+      </section>
+    </>
   );
 };
 

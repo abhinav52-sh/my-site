@@ -1,0 +1,14 @@
+/* The demos use the main site's names for colours; here they follow the scheme. */
+.rec {
+  display: flex; flex-direction: column;
+  --ground: var(--panel); --ground-2: var(--panel-2); --accent: var(--p); --font: var(--font-body);
+}
+.rec-host { flex: 1 0 auto; display: flex; flex-direction: column; padding: 20px var(--pad) 12px; }
+.rec-stage { flex: 1; position: relative; min-width: 0; }
+.rec-more { flex: none; padding: 0 var(--pad) 18px; font-size: var(--t-small); font-weight: 600; }
+/* These two fill the window and scroll inside themselves; a phone goes edge to edge. */
+.rec:is([data-demo='tickets'], [data-demo='discountmate']) { overflow: hidden; }
+.rec:is([data-demo='tickets'], [data-demo='discountmate']) .rec-host { flex: 1 1 0; min-height: 0; }
+.rec:is([data-demo='tickets'], [data-demo='discountmate']) .rec-stage { min-height: 0; }
+.rec[data-demo='tickets'] { --pw: min(100%, 440px); --ph: 15px; }
+.rec[data-demo='tickets'] .rec-host { padding: 0; }

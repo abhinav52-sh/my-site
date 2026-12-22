@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { GameFrame, GameButton, GameOverlay } from './GameParts';
+import { safeSet, useFitCells } from './gameKit';
 
 const WIN_LINES = [
   [0, 1, 2], [3, 4, 5], [6, 7, 8], // rows
@@ -44,204 +46,138 @@ const pickAIMove = (currentBoard) => {
   return emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
 };
 
+const MarkX = () => (
+  <svg viewBox="0 0 40 40" aria-hidden="true"><path className="ttt-x" d="M6 6 34 34M34 6 6 34" fill="none" strokeWidth="9" strokeLinecap="round" /></svg>
+);
+const MarkO = () => (
+  <svg viewBox="0 0 40 40" aria-hidden="true"><circle className="ttt-o" cx="20" cy="20" r="15" fill="none" strokeWidth="9" /></svg>
+);
+
 const TicTacToe = () => {
   const [board, setBoard] = useState(Array(9).fill(null));
   const [isXNext, setIsXNext] = useState(true);
   const [winner, setWinner] = useState(null);
   const [winningLine, setWinningLine] = useState([]);
+  const [showResult, setShowResult] = useState(false);
   const [scores, setScores] = useState(() => {
     try {
       const saved = localStorage.getItem('tictactoeScores');
       return saved ? JSON.parse(saved) : { X: 0, O: 0, draws: 0 };
     } catch { return { X: 0, O: 0, draws: 0 }; }
   });
+  const [stageRef, cell] = useFitCells(3, 3, { max: 120, min: 60, extra: 20 });
+  const aiTimer = useRef(null);
+  const resultTimer = useRef(null);
+  useEffect(() => () => { clearTimeout(aiTimer.current); clearTimeout(resultTimer.current); }, []);
+
+  const updateScores = (result) => {
+    const newScores = { ...scores };
+    if (result === 'draw') newScores.draws++;
+    else newScores[result]++;
+    setScores(newScores);
+    safeSet('tictactoeScores', JSON.stringify(newScores));
+  };
+
+  const finish = (squares) => {
+    const result = checkWinner(squares);
+    const done = result || squares.every(c => c !== null);
+    if (!done) return false;
+    if (result) {
+      setWinner(result.winner);
+      setWinningLine(result.line);
+      updateScores(result.winner);
+    } else {
+      setWinner('draw');
+      updateScores('draw');
+    }
+    // Let the winning line show before the result covers the board.
+    resultTimer.current = setTimeout(() => setShowResult(true), 900);
+    return true;
+  };
 
   const handleClick = (index) => {
-    if (board[index] || winner || !isXNext) return; // Player can only play when it's X's turn
-
+    if (board[index] || winner || !isXNext) return;
     const newBoard = [...board];
     newBoard[index] = 'X';
     setBoard(newBoard);
     setIsXNext(false);
-
-    const result = checkWinner(newBoard);
-    if (result) {
-      setWinner(result.winner);
-      setWinningLine(result.line);
-      updateScores(result.winner);
-      return;
-    }
-
-    // Check for draw
-    if (newBoard.every(cell => cell !== null)) {
-      setWinner('draw');
-      updateScores('draw');
-      return;
-    }
-
-    // AI move after short delay
-    setTimeout(() => makeAIMove(newBoard), 500);
-  };
-
-  const makeAIMove = (currentBoard) => {
-    const idx = pickAIMove(currentBoard);
-    if (idx !== null) makeMove(idx, currentBoard);
-  };
-
-  const makeMove = (index, currentBoard) => {
-    const newBoard = [...currentBoard];
-    newBoard[index] = 'O';
-    setBoard(newBoard);
-    setIsXNext(true);
-
-    const result = checkWinner(newBoard);
-    if (result) {
-      setWinner(result.winner);
-      setWinningLine(result.line);
-      updateScores(result.winner);
-      return;
-    }
-
-    // Check for draw
-    if (newBoard.every(cell => cell !== null)) {
-      setWinner('draw');
-      updateScores('draw');
-    }
-  };
-
-  const updateScores = (result) => {
-    const newScores = { ...scores };
-    if (result === 'draw') {
-      newScores.draws++;
-    } else {
-      newScores[result]++;
-    }
-    setScores(newScores);
-    localStorage.setItem('tictactoeScores', JSON.stringify(newScores));
+    if (finish(newBoard)) return;
+    aiTimer.current = setTimeout(() => {
+      const idx = pickAIMove(newBoard);
+      if (idx === null) return;
+      const next = [...newBoard];
+      next[idx] = 'O';
+      setBoard(next);
+      setIsXNext(true);
+      finish(next);
+    }, 500);
   };
 
   const resetGame = () => {
+    clearTimeout(aiTimer.current);
+    clearTimeout(resultTimer.current);
     setBoard(Array(9).fill(null));
     setIsXNext(true);
     setWinner(null);
     setWinningLine([]);
+    setShowResult(false);
   };
 
   const resetScores = () => {
     const newScores = { X: 0, O: 0, draws: 0 };
     setScores(newScores);
-    localStorage.setItem('tictactoeScores', JSON.stringify(newScores));
+    safeSet('tictactoeScores', JSON.stringify(newScores));
   };
 
+  const result = winner === 'draw' ? 'Draw' : winner === 'X' ? 'You win' : 'Computer wins';
+  const side = cell * 3 + 16;
+
   return (
-    <div style={{
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      padding: '20px',
-      background: 'transparent',
-      height: '100%',
-      color: 'var(--os-theme-text)'
-    }}>
-      <h2 style={{ margin: '0 0 20px 0', fontSize: '24px' }}>Tic-Tac-Toe</h2>
-
-      <div style={{
-        display: 'flex',
-        gap: '20px',
-        marginBottom: '20px',
-        fontSize: '14px'
-      }}>
-        <div>You (X): <span style={{ fontWeight: 'bold', color: 'var(--os-theme-accent)' }}>{scores.X}</span></div>
-        <div>AI (O): <span style={{ fontWeight: 'bold', color: '#e74c3c' }}>{scores.O}</span></div>
-        <div>Draws: <span style={{ fontWeight: 'bold', color: '#f1c40f' }}>{scores.draws}</span></div>
-      </div>
-
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(3, 100px)',
-        gridTemplateRows: 'repeat(3, 100px)',
-        gap: '8px',
-        marginBottom: '20px',
-        background: 'var(--os-theme-card-bg)',
-        padding: '8px',
-        borderRadius: '12px'
-      }}>
-        {board.map((cell, index) => (
-          <div
-            key={index}
-            onClick={() => handleClick(index)}
-            style={{
-              background: winningLine.includes(index)
-                ? 'rgba(46, 204, 113, 0.3)'
-                : 'rgba(255, 255, 255, 0.9)',
-              border: 'none',
-              borderRadius: '8px',
-              fontSize: '48px',
-              fontWeight: 'bold',
-              cursor: cell || winner || !isXNext ? 'default' : 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: cell === 'X' ? '#3daee9' : '#e74c3c',
-              transition: 'all 0.2s ease',
-              userSelect: 'none'
-            }}
-            onMouseEnter={(e) => {
-              if (!cell && !winner && isXNext) {
-                e.currentTarget.style.background = 'rgba(255, 255, 255, 1)';
-                e.currentTarget.style.transform = 'scale(1.05)';
-              }
-            }}
-            onMouseLeave={(e) => {
-              if (!winningLine.includes(index)) {
-                e.currentTarget.style.background = 'rgba(255, 255, 255, 0.9)';
-              }
-              e.currentTarget.style.transform = 'scale(1)';
-            }}
-          >
-            {cell}
-          </div>
-        ))}
-      </div>
-
-      {winner && (
-        <div style={{
-          background: 'rgba(0,0,0,0.3)',
-          padding: '15px 30px',
-          borderRadius: '8px',
-          marginBottom: '15px',
-          fontSize: '18px',
-          fontWeight: 'bold'
-        }}>
-          {winner === 'draw' ? "It's a Draw! 🤝" :
-            winner === 'X' ? "You Win! 🎉" : "AI Wins! 🤖"}
+    <GameFrame
+      className="gm-ttt"
+      title="Tic tac toe"
+      stats={[['You', scores.X], ['Computer', scores.O], ['Draws', scores.draws]]}
+      actions={(
+        <>
+          <GameButton icon="restart" onClick={resetGame}>New game</GameButton>
+          <GameButton icon="trash" label="Reset scores" onClick={resetScores} />
+        </>
+      )}
+      stageRef={stageRef}
+      stage={(
+        <div className="gm-board ttt-board" style={{ width: side, height: side }} role="grid" aria-label="Tic tac toe board">
+          {[0, 1, 2].map(r => (
+            <div key={r} role="row" style={{ display: 'contents' }}>
+              {[0, 1, 2].map(c => {
+                const index = r * 3 + c;
+                const mark = board[index];
+                const playable = !mark && !winner && isXNext;
+                return (
+                  <button
+                    key={index}
+                    type="button"
+                    role="gridcell"
+                    className={winningLine.includes(index) ? 'ttt-cell is-win' : 'ttt-cell'}
+                    aria-disabled={!playable}
+                    aria-label={`Row ${r + 1}, column ${c + 1}: ${mark || 'empty'}`}
+                    onClick={() => handleClick(index)}
+                  >
+                    {mark === 'X' && <MarkX />}
+                    {mark === 'O' && <MarkO />}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+          {showResult && <GameOverlay title={result} detail={`You ${scores.X}, Computer ${scores.O}, Draws ${scores.draws}`} action="Play again" onAction={resetGame} />}
         </div>
       )}
-
-      <div style={{ display: 'flex', gap: '10px', marginBottom: '10px' }}>
-        <button onClick={resetGame} style={buttonStyle}>New Game</button>
-        <button onClick={resetScores} style={{ ...buttonStyle, background: '#e74c3c' }}>
-          Reset Scores
-        </button>
-      </div>
-
-      <div style={{ fontSize: '12px', opacity: 0.9, textAlign: 'center' }}>
-        {!winner && isXNext && "Your turn (X)"}
-        {!winner && !isXNext && "AI is thinking..."}
-      </div>
-    </div>
+      hint={{
+        keys: winner ? 'Round over' : isXNext ? 'Your turn. You are X.' : 'The computer is thinking',
+        touch: winner ? 'Round over' : isXNext ? 'Your turn. You are X.' : 'The computer is thinking',
+      }}
+    />
   );
-};
-
-const buttonStyle = {
-  padding: '10px 20px',
-  background: 'var(--os-theme-accent)',
-  color: '#fff',
-  border: 'none',
-  borderRadius: '6px',
-  cursor: 'pointer',
-  fontWeight: 'bold',
-  fontSize: '14px'
 };
 
 export default TicTacToe;

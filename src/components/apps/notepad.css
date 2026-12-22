@@ -1,0 +1,54 @@
+/* Notepad: a bar, the page, a count. */
+
+.np {
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+
+.np-bar {
+  display: flex; align-items: center; flex-wrap: wrap;
+  gap: 4px 14px;
+  min-height: 56px;
+  padding: 6px calc(var(--pad) - 8px) 6px var(--pad);
+  flex: none;
+}
+.np-file { font-weight: 700; }
+.np-state { font-size: var(--t-label); color: var(--muted); }
+.np-state.is-dirty { color: var(--text); }
+.np-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.np-actions .btn { min-height: 40px; }
+.np-actions .btn:disabled { opacity: 0.45; cursor: default; }
+.np-actions .btn:disabled:hover { color: var(--muted); background: none; }
+.np-confirm { display: flex; align-items: center; gap: 2px; }
+.np-ask { font-size: var(--t-small); color: var(--muted); margin-right: 6px; }
+.np-danger { color: var(--err); }
+.np-danger:hover { color: var(--err); background: color-mix(in srgb, var(--err) 10%, transparent); }
+
+.np-text {
+  flex: 1 1 auto; min-height: 0;
+  width: 100%;
+  margin: 0;
+  /* an ~80ch measure, centred, with the page padding as the minimum */
+  padding: 28px max(var(--pad), calc((100% - 80ch) / 2)) 40px;
+  border: 0; border-radius: 0; resize: none; outline: none;
+  background: var(--panel); color: var(--text);
+  font-family: var(--font-body); font-size: 1.125rem; line-height: 1.65;
+}
+.np-text::placeholder { color: var(--muted); }
+.np-text:focus-visible { outline: none; }
+
+.np-status {
+  display: flex; flex-wrap: wrap; gap: 4px 22px;
+  padding: 7px var(--pad);
+  font-size: var(--t-label);
+  color: var(--muted);
+  flex: none;
+}
+.np-status span:first-child { margin-right: auto; }
+
+/* narrow windows: icon buttons, so the bar stays one row */
+@container (max-width: 480px) {
+  .np-lbl { display: none; }
+  .np-actions .btn { padding: 0 9px; }
+  .np-bar { flex-wrap: nowrap; padding-right: calc(var(--pad) - 9px); }
+}

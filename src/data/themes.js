@@ -1,199 +1,44 @@
+// Colour schemes. `carrier` and `paper` are the dark and light looks of the
+// main site; the other three are the same design on a different ground.
+//
+// Contrast, checked on every scheme: text on bg and panel >= 7, muted >= 4.5,
+// accent on panel >= 4.5, onAccent on accent >= 4.5.
+//
+// Keys are saved in browsers and appear in shared ?theme= links. Change names
+// and values freely, never a key; older keys resolve through themeMigration.js.
 export const THEMES = {
-  default: {
-    name: 'Aurora Blue',
-    bg: '#0e1116',
-    bgGradient: 'linear-gradient(135deg, #0e1116 0%, #131a2a 100%)',
-    cardBg: 'rgba(20, 26, 36, 0.65)',
-    cardBorder: 'rgba(255, 255, 255, 0.08)',
-    accent: '#3daee9',
-    accentSoft: 'rgba(61, 174, 233, 0.15)',
-    text: '#e8eef5',
-    textSecondary: '#8a96a8',
-    particleColor: '#3daee9',
-    glow: 'rgba(61, 174, 233, 0.4)',
-    success: '#2ecc71',
-    warning: '#f1c40f',
-    error: '#e74c3c'
+  carrier: {
+    name: 'Petrol', mode: 'dark',
+    bg: '#0e2830', panel: '#16363f', panel2: '#214750', line: '#2b4a53', lineStrong: '#587982',
+    text: '#eaf2ef', muted: '#a9bfc0', faint: '#6d8a90',
+    accent: '#ffcd42', onAccent: '#0b2027', ok: '#8bdb90', warn: '#ffcd42', err: '#ffa196',
   },
-  tokyoNight: {
-    name: 'Tokyo Night',
-    bg: '#1a1b26',
-    bgGradient: 'linear-gradient(135deg, #1a1b26 0%, #24283b 100%)',
-    cardBg: 'rgba(30, 31, 47, 0.7)',
-    cardBorder: 'rgba(122, 162, 247, 0.12)',
-    accent: '#7aa2f7',
-    accentSoft: 'rgba(122, 162, 247, 0.15)',
-    text: '#c0caf5',
-    textSecondary: '#565f89',
-    particleColor: '#7aa2f7',
-    glow: 'rgba(122, 162, 247, 0.35)',
-    success: '#9ece6a',
-    warning: '#e0af68',
-    error: '#f7768e'
+  phosphor: {
+    name: 'Forest', mode: 'dark',
+    bg: '#112b20', panel: '#1a3a2c', panel2: '#264b3a', line: '#2f5241', lineStrong: '#5c8370',
+    text: '#ebf4ec', muted: '#a9c3b3', faint: '#6e8f7e',
+    accent: '#8bdb90', onAccent: '#0c2016', ok: '#8bdb90', warn: '#ffcd42', err: '#ffa196',
   },
-  dracula: {
-    name: 'Dracula',
-    bg: '#282a36',
-    bgGradient: 'linear-gradient(135deg, #282a36 0%, #1e1f29 100%)',
-    cardBg: 'rgba(40, 42, 54, 0.7)',
-    cardBorder: 'rgba(189, 147, 249, 0.12)',
-    accent: '#bd93f9',
-    accentSoft: 'rgba(189, 147, 249, 0.15)',
-    text: '#f8f8f2',
-    textSecondary: '#6272a4',
-    particleColor: '#bd93f9',
-    glow: 'rgba(189, 147, 249, 0.4)',
-    success: '#50fa7b',
-    warning: '#f1fa8c',
-    error: '#ff5555'
+  amber: {
+    name: 'Clay', mode: 'dark',
+    bg: '#33201c', panel: '#442c26', panel2: '#573a32', line: '#5f4138', lineStrong: '#94705f',
+    text: '#f8eee8', muted: '#d2b7aa', faint: '#a08274',
+    accent: '#ffb27f', onAccent: '#2a1713', ok: '#8bdb90', warn: '#ffcd42', err: '#ffa196',
   },
-  catppuccin: {
-    name: 'Catppuccin',
-    bg: '#1e1e2e',
-    bgGradient: 'linear-gradient(135deg, #1e1e2e 0%, #181825 100%)',
-    cardBg: 'rgba(30, 30, 46, 0.7)',
-    cardBorder: 'rgba(245, 194, 231, 0.1)',
-    accent: '#cba6f7',
-    accentSoft: 'rgba(203, 166, 247, 0.12)',
-    text: '#cdd6f4',
-    textSecondary: '#6c7086',
-    particleColor: '#f5c2e7',
-    glow: 'rgba(203, 166, 247, 0.35)',
-    success: '#a6e3a1',
-    warning: '#f9e2af',
-    error: '#f38ba8'
+  blueprint: {
+    name: 'Blueprint', mode: 'dark',
+    bg: '#142550', panel: '#1f3365', panel2: '#2c4379', line: '#354b82', lineStrong: '#667fb8',
+    text: '#edf2fc', muted: '#b1c0e2', faint: '#7a8ebd',
+    accent: '#74c6f8', onAccent: '#0c1938', ok: '#8bdb90', warn: '#ffcd42', err: '#ffa196',
   },
-  nord: {
-    name: 'Nord',
-    bg: '#2e3440',
-    bgGradient: 'linear-gradient(135deg, #2e3440 0%, #242933 100%)',
-    cardBg: 'rgba(46, 52, 64, 0.7)',
-    cardBorder: 'rgba(136, 192, 208, 0.12)',
-    accent: '#88c0d0',
-    accentSoft: 'rgba(136, 192, 208, 0.15)',
-    text: '#eceff4',
-    textSecondary: '#616e88',
-    particleColor: '#88c0d0',
-    glow: 'rgba(136, 192, 208, 0.35)',
-    success: '#a3be8c',
-    warning: '#ebcb8b',
-    error: '#bf616a'
+  paper: {
+    name: 'Light', mode: 'light',
+    bg: '#e4eeec', panel: '#fafdfc', panel2: '#e6efed', line: '#cfdedb', lineStrong: '#7d9698',
+    text: '#0b2027', muted: '#45616a', faint: '#8fa5a7',
+    accent: '#0d5c6b', onAccent: '#ffffff', ok: '#1b6b33', warn: '#765700', err: '#b3261e',
   },
-  rosePine: {
-    name: 'Rosé Pine',
-    bg: '#191724',
-    bgGradient: 'linear-gradient(135deg, #191724 0%, #1f1d2e 100%)',
-    cardBg: 'rgba(25, 23, 36, 0.7)',
-    cardBorder: 'rgba(235, 188, 186, 0.1)',
-    accent: '#ebbcba',
-    accentSoft: 'rgba(235, 188, 186, 0.12)',
-    text: '#e0def4',
-    textSecondary: '#6e6a86',
-    particleColor: '#c4a7e7',
-    glow: 'rgba(235, 188, 186, 0.35)',
-    success: '#31748f',
-    warning: '#f6c177',
-    error: '#eb6f92'
-  },
-  oceanic: {
-    name: 'Oceanic',
-    bg: '#0d1117',
-    bgGradient: 'linear-gradient(135deg, #0d1117 0%, #0a192f 100%)',
-    cardBg: 'rgba(13, 17, 23, 0.7)',
-    cardBorder: 'rgba(100, 255, 218, 0.1)',
-    accent: '#64ffda',
-    accentSoft: 'rgba(100, 255, 218, 0.1)',
-    text: '#ccd6f6',
-    textSecondary: '#8892b0',
-    particleColor: '#64ffda',
-    glow: 'rgba(100, 255, 218, 0.3)',
-    success: '#64ffda',
-    warning: '#ffd700',
-    error: '#ff6b6b'
-  },
-  gruvbox: {
-    name: 'Gruvbox',
-    bg: '#282828',
-    bgGradient: 'linear-gradient(135deg, #282828 0%, #1d2021 100%)',
-    cardBg: 'rgba(40, 40, 40, 0.7)',
-    cardBorder: 'rgba(254, 128, 25, 0.15)',
-    accent: '#fe8019',
-    accentSoft: 'rgba(254, 128, 25, 0.15)',
-    text: '#ebdbb2',
-    textSecondary: '#928374',
-    particleColor: '#fabd2f',
-    glow: 'rgba(254, 128, 25, 0.4)',
-    success: '#b8bb26',
-    warning: '#fabd2f',
-    error: '#fb4934'
-  },
-  synthwave: {
-    name: 'Synthwave',
-    bg: '#1a0533',
-    bgGradient: 'linear-gradient(135deg, #1a0533 0%, #2b0f54 50%, #130722 100%)',
-    cardBg: 'rgba(26, 5, 51, 0.75)',
-    cardBorder: 'rgba(255, 106, 213, 0.15)',
-    accent: '#ff6ad5',
-    accentSoft: 'rgba(255, 106, 213, 0.12)',
-    text: '#f4f4f9',
-    textSecondary: '#a0a0c0',
-    particleColor: '#c774e8',
-    glow: 'rgba(255, 106, 213, 0.45)',
-    success: '#72f1b8',
-    warning: '#fede5d',
-    error: '#fe4450'
-  },
-  cyberpunk: {
-    name: 'Cyberpunk',
-    bg: '#0d0221',
-    bgGradient: 'linear-gradient(135deg, #0d0221 0%, #160c35 100%)',
-    cardBg: 'rgba(13, 2, 33, 0.75)',
-    cardBorder: 'rgba(255, 0, 110, 0.15)',
-    accent: '#ff006e',
-    accentSoft: 'rgba(255, 0, 110, 0.12)',
-    text: '#00f5ff',
-    textSecondary: '#0094a0',
-    particleColor: '#ff006e',
-    glow: 'rgba(255, 0, 110, 0.5)',
-    success: '#00f5ff',
-    warning: '#ffee00',
-    error: '#ff3366'
-  },
-  terminal: {
-    name: 'Hacker Green',
-    bg: '#001400',
-    bgGradient: 'linear-gradient(135deg, #001400 0%, #001e00 100%)',
-    cardBg: 'rgba(0, 20, 0, 0.8)',
-    cardBorder: 'rgba(0, 255, 102, 0.15)',
-    accent: '#00ff66',
-    accentSoft: 'rgba(0, 255, 102, 0.1)',
-    text: '#00ff00',
-    textSecondary: '#00a000',
-    particleColor: '#00ff00',
-    glow: 'rgba(0, 255, 102, 0.4)',
-    success: '#00ff00',
-    warning: '#ffff00',
-    error: '#ff4444'
-  },
-  sunset: {
-    name: 'Sunset',
-    bg: '#1a0a00',
-    bgGradient: 'linear-gradient(135deg, #1a0a00 0%, #2a1a10 100%)',
-    cardBg: 'rgba(26, 10, 0, 0.75)',
-    cardBorder: 'rgba(255, 107, 107, 0.15)',
-    accent: '#ff7e5f',
-    accentSoft: 'rgba(255, 126, 95, 0.12)',
-    text: '#f0e7d8',
-    textSecondary: '#b09980',
-    particleColor: '#feb47b',
-    glow: 'rgba(255, 126, 95, 0.4)',
-    success: '#6bcb77',
-    warning: '#ffd93d',
-    error: '#ff6b6b'
-  }
 };
 
-export const THEME_ORDER = [
-  'default', 'tokyoNight', 'dracula', 'catppuccin', 'nord', 'rosePine',
-  'oceanic', 'gruvbox', 'synthwave', 'cyberpunk', 'terminal', 'sunset'
-];
+export const THEME_ORDER = ['paper', 'carrier', 'phosphor', 'amber', 'blueprint'];
+export const DEFAULT_THEME = 'paper'; // os/index.html repeats the five grounds
+export const DARK_THEME = 'carrier';

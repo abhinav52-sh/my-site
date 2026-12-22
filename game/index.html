@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0e2830" />
+  <title>Signal Courier, a driving game by Abhinav Sharma</title>
+  <meta name="description" content="Drive around a 3D map where each stop is one of my projects." />
+  <link rel="canonical" href="https://abhinavsharma.cc/game/" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192.png" />
+  <link rel="apple-touch-icon" href="/pwa-192.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Signal Courier, a driving game by Abhinav Sharma" />
+  <meta property="og:description" content="Drive around a 3D map where each stop is one of my projects." />
+  <meta property="og:url" content="https://abhinavsharma.cc/game/" />
+  <meta property="og:image" content="https://abhinavsharma.cc/img/og.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preload" href="/fonts/site-sans.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/src/game/game.css" />
+  <script defer src="/ga.js"></script>
+</head>
+
+<body>
+  <div id="root">
+    <canvas aria-label="The driving game"></canvas>
+    <div class="cover">
+      <a class="pill back" href="/"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11 5.500 4.500 12l6.500 6.500"/></svg>Back to the site</a>
+      <div class="cover__in">
+        <h1>Signal Courier</h1>
+        <p class="cover__say">Drive around. Each colour is one piece of my work.</p>
+      </div>
+      <svg class="cover__land" viewBox="0 0 1440 460" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <circle cx="1130" cy="120" r="62" fill="#eaf2ef"/>
+        <path d="M0 250 130 130l120 80 150-140 190 170 140-90 180 110 170-130 160 90 200-120v360H0z" fill="#1f525d"/>
+        <path d="M0 260q130-90 290 10v190H0z" fill="#bba8ff"/><path d="M200 300q150-130 330-20v180H200z" fill="#ffcd42"/>
+        <path d="M430 290q160-90 330 10v160H430z" fill="#8bdb90"/><path d="M660 300q150-140 320-20v180H660z" fill="#ff9fc6"/>
+        <path d="M880 290q150-90 310 0v170H880z" fill="#74c6f8"/><path d="M1090 300q170-130 350-30v190h-350z" fill="#ff8a5c"/>
+        <path d="M0 352h1440v108H0z" fill="#0b2027"/><path d="M0 408h1440" stroke="#eaf2ef" stroke-width="6" stroke-dasharray="46 40"/>
+        <g class="cover__van">
+          <path d="M0 296h112l40 34 34 8v36H0z" fill="#fff"/><path d="M80 304h28l32 28H80zM14 304h54v26H14z" fill="#0b2027"/>
+          <path d="M24 264h62v32H24z" fill="#ffcd42"/><path d="M50 264h9v32h-9z" fill="#0b2027"/><path d="M0 362h186v12H0z" fill="#0b2027"/>
+          <g><circle cx="40" cy="374" r="19" fill="#16363f"/><path d="M40 365v18M31 374h18" stroke="#eaf2ef" stroke-width="5"/></g>
+          <g><circle cx="146" cy="374" r="19" fill="#16363f"/><path d="M146 365v18M137 374h18" stroke="#eaf2ef" stroke-width="5"/></g>
+        </g>
+      </svg>
+      <noscript><p>The game needs JavaScript. <a href="/">Go to the main page</a></p></noscript>
+    </div>
+  </div>
+  <script type="module" src="/src/game/main.js"></script>
+</body>
+
+</html>

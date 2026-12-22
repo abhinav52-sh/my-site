@@ -1,0 +1,174 @@
+/* The desktop's design system: the main site's look (src/site/site.css) for
+   windows and controls. Colour schemes live in src/data/themes.js and are
+   written onto <html> by OSContext; the values here are the two the main site
+   has, so the first paint is right before any script runs.
+   Rules: one typeface, no mono outside the terminal and code, no gradients,
+   no glow, no uppercase labels, never a border and a shadow together. */
+
+@font-face {
+  font-family: 'Site Sans';
+  src: url('/fonts/site-sans.woff2') format('woff2');
+  font-weight: 400 850;
+  font-stretch: 100% 125%;
+  font-display: swap;
+}
+@font-face { font-family: 'Site Fallback'; src: local('Arial'), local('Liberation Sans'); size-adjust: 104%; ascent-override: 105%; descent-override: 31%; line-gap-override: 0%; }
+@font-face {
+  font-family: 'Fira Code Variable';
+  src: url('/fonts/fira-code-variable.woff2') format('woff2');
+  font-weight: 300 700;
+  font-display: swap;
+}
+
+:root {
+  /* scheme tokens: light, the default */
+  --bg: #e4eeec;            /* the desktop */
+  --panel: #fafdfc;         /* window surface */
+  --panel-2: #e6efed;       /* inputs, boards */
+  --line: #cfdedb;
+  --line-strong: #7d9698;
+  --text: #0b2027;
+  --muted: #45616a;
+  --faint: #8fa5a7;         /* drawings only, never text */
+  --accent: #0d5c6b;        /* inside a window this is the app's own colour */
+  --on-accent: #ffffff;
+  --ok: #1b6b33;
+  --warn: #765700;
+  --err: #b3261e;
+
+  /* the work colours of the main site; text on them is always --ink.
+     -d is the same colour dark enough to be text on a light window. */
+  --ink: #0b2027;
+  --c-iot: #ff8a5c;          --c-iot-d: #a83d0e;
+  --c-thesis: #bba8ff;       --c-thesis-d: #5b3fc4;
+  --c-tickets: #ff9fc6;      --c-tickets-d: #ad2768;
+  --c-discountmate: #74c6f8; --c-discountmate-d: #0b639a;
+  --c-helmet: #ffcd42;       --c-helmet-d: #765700;
+  --c-robot: #8bdb90;        --c-robot-d: #1b6b33;
+
+  /* the dots, and the coloured part of every icon, as on the home page */
+  --d-iot: #dd4a12; --d-thesis: #6440d6; --d-tickets: #d3246f; --d-discountmate: #0a6fbd; --d-helmet: #c27c00; --d-robot: #1c8540;
+
+  /* derived */
+  --accent-wash: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 60%, transparent);
+  --hover: color-mix(in srgb, var(--text) 9%, transparent);
+  --press: color-mix(in srgb, var(--text) 15%, transparent);
+
+  /* type */
+  --font-body: 'Site Sans', 'Site Fallback', system-ui, sans-serif;
+  --font-display: var(--font-body);
+  --font-mono: 'Fira Code Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --t-h1: 1.75rem;
+  --t-h2: 1.1875rem;
+  --t-body: 1rem;
+  --t-small: 0.9375rem;
+  --t-label: 0.8125rem;     /* smallest size: axis ticks, captions */
+
+  /* geometry (BAR_H, DOCK_H, GAP and TITLE_H in src/utils/layout.js) */
+  --bar-h: 56px;
+  --dock-h: 84px;
+  --title-h: 46px;
+  --gap: 12px;
+  --radius: 18px;
+  --radius-s: 9px;
+  --pad: clamp(18px, 3.6cqw, 34px);
+
+  /* motion */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --t-fast: 140ms;
+  --t-tile: 420ms;
+  --spring: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  color-scheme: light;
+}
+html[data-scheme-mode='dark'] {
+  --bg: #0e2830; --panel: #16363f; --panel-2: #214750; --line: #2b4a53; --line-strong: #587982;
+  --text: #eaf2ef; --muted: #a9bfc0; --faint: #6d8a90; --accent: #ffcd42; --on-accent: #0b2027;
+  --ok: #8bdb90; --warn: #ffcd42; --err: #ffa196;
+  --d-iot: #ff8a5c; --d-thesis: #bba8ff; --d-tickets: #ff9fc6; --d-discountmate: #74c6f8; --d-helmet: #ffcd42; --d-robot: #8bdb90;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+@supports (transition-timing-function: linear(0, 1)) { :root { --spring: linear(0, 0.012, 0.05 3%, 0.2 7.5%, 0.62 17%, 0.82 23%, 0.95 30%, 1.01 37%, 1.025 45%, 1.018 56%, 1.003 75%, 1); } }
+html, body, #root { height: 100%; }
+html { font-size: var(--base-font-size, 16px); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; overflow: hidden; background: var(--bg); color: var(--text);
+  font: 400 1rem/1.5 var(--font-body); -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--c-helmet); color: var(--ink); }
+:focus { outline: none; }
+:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; border-radius: 6px; }
+
+button, input, textarea, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: inherit; }
+img, svg { display: block; max-width: 100%; }
+h1, h2, h3, h4, p, ul, ol, dl, dd, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+
+/* ── primitives ─────────────────────────────────────────────────────── */
+
+/* Every app wraps its content in .app, so container queries and padding
+   follow the window's width, not the screen's. */
+.app { container-type: inline-size; height: 100%; overflow: hidden auto; background: var(--panel); color: var(--text); font-size: var(--t-body); }
+.app-pad { padding: var(--pad); }
+.prose { max-width: 60ch; }
+.prose p + p { margin-top: 0.8em; }
+
+.display, .h1 { font-weight: 800; font-stretch: 125%; letter-spacing: -0.03em; line-height: 1.05; }
+.h1 { font-size: var(--t-h1); }
+.h2 { font-size: var(--t-h2); font-weight: 750; font-stretch: 112%; letter-spacing: -0.01em; line-height: 1.25; }
+.label { font-size: var(--t-small); font-weight: 500; line-height: 1.35; color: var(--muted); }
+.label::first-letter { text-transform: uppercase; }
+.muted { color: var(--muted); }
+.mono { font-family: var(--font-mono); }
+.rule { height: 1px; background: var(--line); border: 0; margin: 0; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0 18px; border-radius: 999px; box-shadow: inset 0 0 0 2px currentColor;
+  color: var(--text); font-size: var(--t-small); font-weight: 650; text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.btn:hover { background: var(--text); color: var(--panel); }
+.btn:active { transform: translateY(1px); }
+.btn--primary { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.btn--primary:hover { background: var(--text); color: var(--panel); }
+.btn--quiet { box-shadow: none; padding: 0 12px; }
+.btn--quiet:hover { background: var(--hover); color: var(--text); }
+.btn:disabled { opacity: 0.45; pointer-events: none; }
+.btn svg { width: 18px; height: 18px; flex: none; }
+
+.link { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; text-decoration-color: var(--accent-line); }
+.link:hover { text-decoration-color: currentColor; }
+
+.input { width: 100%; min-height: 44px; padding: 9px 13px; background: var(--panel-2); color: var(--text); border: 2px solid transparent; border-radius: var(--radius-s); }
+.input:hover { border-color: var(--line-strong); }
+.input:focus-visible { outline: none; border-color: var(--text); }
+.input::placeholder { color: var(--muted); }
+
+/* one choice out of a few */
+.seg { display: inline-flex; flex-wrap: wrap; align-self: flex-start; gap: 3px; padding: 4px; background: var(--panel-2); border-radius: 13px; }
+.seg-btn { min-height: 38px; padding: 0 15px; border-radius: 9px; font-size: var(--t-small); font-weight: 550; transition: background var(--t-fast); }
+.seg-btn:hover { background: var(--hover); }
+.seg-btn[aria-checked='true'], .seg-btn[aria-pressed='true'] { background: var(--text); color: var(--panel); font-weight: 700; }
+@media (pointer: coarse) { .seg-btn { min-height: 44px; } }
+
+.kbd { padding: 1px 7px; border-radius: 6px; background: var(--hover); color: var(--muted); font: 500 0.8125rem/1.5 var(--font-body); white-space: nowrap; }
+
+/* status dot: .dot--live only while something is actually running */
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); flex: none; }
+.dot--ok, .dot--live { background: var(--ok); }
+.dot--accent { background: var(--accent); }
+.dot--live { animation: dot-pulse 2.4s ease-in-out infinite; }
+@keyframes dot-pulse { 50% { opacity: 0.35; } }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+}

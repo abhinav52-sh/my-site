@@ -1,416 +1,280 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
-import { fileSystem } from '../data/filesystem';
+import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { APPS } from '../data/apps';
 import { systemSounds } from '../utils/sounds';
-import { THEMES } from '../data/themes';
+import { THEMES, DEFAULT_THEME, DARK_THEME } from '../data/themes';
+import { matchThemeKey } from '../data/themeMigration';
 import { trackAppOpen, trackThemeChange } from '../utils/analytics';
-import { maxIconRows } from '../utils/layout';
+import { isMobileView, readViewport } from '../utils/layout';
+import { prefersReducedMotion } from '../utils/useReducedMotion';
+import {
+  openWindow, restoreWindow, focusWindow, minimizeWindow, toggleMaximize,
+  setGeometry, centreWindow, makeMain, nextActive, enforceLimits,
+} from '../utils/wm';
+
+// Storage can be unavailable in private or embedded browsing contexts.
+const readStorage = (key) => {
+  try { return localStorage.getItem(key); } catch { return null; }
+};
+const writeStorage = (key, value) => {
+  try { localStorage.setItem(key, value); } catch { /* preferences stay session-local */ }
+};
+const removeStorage = (key) => {
+  try { localStorage.removeItem(key); } catch { /* nothing to clear */ }
+};
+const readJSON = (key, fallback) => {
+  try {
+    const raw = readStorage(key);
+    return raw === null ? fallback : JSON.parse(raw);
+  } catch { return fallback; }
+};
+
+// ── one-time clean-up ─────────────────────────────────────────────────
+// Earlier versions wrote their default scheme for everyone, so a saved
+// `carrier` was not a choice. Forget it once, with the settings that are gone;
+// from here on `osTheme` is only written when a visitor picks a scheme.
+if (readStorage('uiV4') === null) {
+  if (readStorage('uiV3') === null || readStorage('osTheme') === 'carrier') removeStorage('osTheme');
+  ['desktopBackground', 'deskV2', 'layoutMode', 'designMode', 'lastPrintTheme', 'lastClassicTheme',
+    'particlesEnabled', 'taskbarConfig', 'uiV3'].forEach(removeStorage);
+  writeStorage('uiV4', '1');
+}
+
+// ?theme= is for this visit only and never saved, so a shared link does not
+// overwrite the visitor's choice. Otherwise the last choice counts: picking a
+// scheme here also sets the main site's colours, so when the two disagree the
+// main site was changed later. os/index.html does the same before first paint.
+const urlTheme = matchThemeKey(new URLSearchParams(window.location.search).get('theme'));
+const savedTheme = () => {
+  const own = matchThemeKey(readStorage('osTheme'));
+  const site = readStorage('site-theme');
+  if (own && (!site || THEMES[own].mode === site)) return own;
+  return site === 'dark' ? DARK_THEME : DEFAULT_THEME;
+};
+const INITIAL_THEME = urlTheme || savedTheme();
+
+const FONT_SIZES = { small: '14px', medium: '16px', large: '17px', xlarge: '18px' };
+const readFontSize = () => {
+  const size = readJSON('themeConfig', null)?.fontSize;
+  return Object.hasOwn(FONT_SIZES, size) ? size : 'medium';
+};
+
+// Write a scheme onto <html>. Runs at module load, so the first render is
+// right, and again whenever the scheme or the text size changes.
+const applyScheme = (key, fontSize) => {
+  const s = THEMES[key];
+  const root = document.documentElement;
+  const vars = {
+    '--bg': s.bg, '--panel': s.panel, '--panel-2': s.panel2, '--line': s.line, '--line-strong': s.lineStrong,
+    '--text': s.text, '--muted': s.muted, '--faint': s.faint, '--accent': s.accent, '--on-accent': s.onAccent,
+    '--ok': s.ok, '--warn': s.warn, '--err': s.err, '--base-font-size': FONT_SIZES[fontSize],
+  };
+  for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
+  root.dataset.schemeMode = s.mode;
+  root.dataset.theme = s.mode; // the name the main site uses, for the recreations
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', s.bg);
+};
+applyScheme(INITIAL_THEME, readFontSize());
 
 const OSContext = createContext();
-
-// Deep-link params (?theme=, ?layout=) — read once at boot, applied as
-// session-only overrides so a shared link never overwrites the visitor's
-// saved preferences. App.jsx strips them from the URL after boot.
-const BOOT_PARAMS = new URLSearchParams(window.location.search);
-const urlTheme = (() => {
-  const t = BOOT_PARAMS.get('theme');
-  return t && THEMES[t] ? t : null;
-})();
-const urlLayout = (() => {
-  const l = BOOT_PARAMS.get('layout');
-  return ['default', 'win11', 'macos'].includes(l) ? l : null;
-})();
-
-const initialLayout = urlLayout || localStorage.getItem('layoutMode') || 'default';
-
-// Default desktop icon grid, column height sized to the active layout's free space
-const computeIconLayout = (layoutMode = 'default') => {
-  const desktopApps = Object.keys(fileSystem).filter(key => fileSystem[key].desktop);
-  const maxPerColumn = maxIconRows(layoutMode);
-  return desktopApps.map((key, index) => ({
-    id: key,
-    col: Math.floor(index / maxPerColumn),
-    row: index % maxPerColumn,
-  }));
-};
 
 export const OSProvider = ({ children }) => {
   const [windows, setWindows] = useState([]);
   const [activeId, setActiveId] = useState(null);
-  const [zCounter, setZCounter] = useState(100);
-  const [isShuttingDown, setIsShuttingDown] = useState(false);
-  const [propTargetId, setPropTargetId] = useState(null);
-  const [hiddenApps, setHiddenApps] = useState([]);
+  const [launcherOpen, setLauncherOpen] = useState(false);
 
-  // NEW: Mobile Detection
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+  // ── viewport ────────────────────────────────────────────────────────
+  const [viewport, setViewport] = useState(readViewport);
+  const isMobile = isMobileView(viewport);
 
+  // ── window mode: 'float' (default) or 'tile' ───────────────────────
+  const [windowMode, setWindowModeState] = useState(() => (readStorage('windowMode') === 'tile' ? 'tile' : 'float'));
+  const wmContext = { viewport, mode: windowMode };
+
+  // One resize listener, coalesced to a frame. A shrink can lower the tile
+  // limit (or cross into mobile), so the limits are re-applied here.
   useEffect(() => {
-    const handleResize = () => {
-      setIsMobile(window.innerWidth < 768);
+    let frame = 0;
+    const onResize = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const next = readViewport();
+        setViewport(next);
+        setWindows(prev => enforceLimits(prev, { viewport: next, mode: windowMode }, activeId));
+      });
     };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
+    window.addEventListener('resize', onResize);
+    return () => { window.removeEventListener('resize', onResize); cancelAnimationFrame(frame); };
+  }, [windowMode, activeId]);
 
-  // NEW: Desktop Icon Positions State (re-flowed on resize & layout change)
-  const layoutRef = useRef(initialLayout);
-  const [desktopIcons, setDesktopIcons] = useState(() => computeIconLayout(initialLayout));
-
-  useEffect(() => {
-    let timer;
-    const handleResize = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => setDesktopIcons(computeIconLayout(layoutRef.current)), 250);
-    };
-
-    window.addEventListener('resize', handleResize);
-    return () => {
-      window.removeEventListener('resize', handleResize);
-      clearTimeout(timer);
-    };
-  }, []);
-
-  // NEW: Move Icon Function
-  const moveIcon = (id, col, row) => {
-    setDesktopIcons(prev => prev.map(icon =>
-      icon.id === id ? { ...icon, col, row } : icon
-    ));
-  };
-
-  // NEW: Auto Arrange (Reset) Function
-  const resetIcons = () => setDesktopIcons(computeIconLayout(layoutRef.current));
-
-  // Toast Notifications
+  // ── toasts ──────────────────────────────────────────────────────────
   const [notifications, setNotifications] = useState([]);
   const notificationId = useRef(0);
-
-  const dismissNotification = (id) => {
-    setNotifications(prev => prev.filter(n => n.id !== id));
+  const timers = useRef(new Set());
+  const later = (fn, ms) => {
+    const t = setTimeout(() => { timers.current.delete(t); fn(); }, ms);
+    timers.current.add(t);
   };
+  useEffect(() => {
+    const pending = timers.current;
+    return () => { pending.forEach(clearTimeout); pending.clear(); };
+  }, []);
 
-  const notify = (message, icon = 'ℹ️') => {
+  const dismissNotification = (id) => setNotifications(prev => prev.filter(n => n.id !== id));
+  const notify = (message) => {
     const id = ++notificationId.current;
-    setNotifications(prev => [...prev.slice(-2), { id, message, icon }]);
-    setTimeout(() => dismissNotification(id), 4000);
+    setNotifications(prev => [...prev.slice(-2), { id, message }]);
+    later(() => dismissNotification(id), 4000);
   };
 
-  const toggleHideApp = (id) => {
-    setHiddenApps(prev => prev.includes(id) ? prev.filter(appId => appId !== id) : [...prev, id]);
+  // ── sound ───────────────────────────────────────────────────────────
+  const [soundEnabled, setSoundEnabled] = useState(() => readJSON('soundEnabled', false) === true);
+  useEffect(() => { systemSounds.setEnabled(soundEnabled); }, [soundEnabled]);
+  const toggleSound = () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    writeStorage('soundEnabled', JSON.stringify(next));
+    systemSounds.setEnabled(next);
   };
 
+  // ── windows ─────────────────────────────────────────────────────────
   const openApp = (appId, params = {}) => {
-    if (windows.find(w => w.id === appId)) {
-      restoreApp(appId);
+    const appData = APPS[appId];
+    if (!appData) return;
+    if (appData.href) {
+      trackAppOpen(appId, appData.title);
+      window.location.assign(appData.href);
       return;
     }
-
-    const appData = fileSystem[appId];
-    if (!appData) return;
-
-    const viewportW = window.innerWidth;
-    const viewportH = window.innerHeight;
-    // Clamp size to viewport and keep windows below the macOS menu bar
-    const topMin = layoutMode === 'macos' ? 34 : 6;
-    const width = Math.min(appData.width, viewportW - 20);
-    const height = Math.min(appData.height, viewportH - topMin - 70);
-    const offset = (windows.length * 30) % 150;
-    const startX = (viewportW / 2) - (width / 2) + offset;
-    const startY = (viewportH / 2) - (height / 2) + offset;
-
-    const newWindow = {
-      id: appId,
-      ...appData,
-      ...params, // Merge additional params
-      width,
-      height,
-      zIndex: zCounter + 1,
-      minimized: false,
-      maximized: isMobile ? true : false, // Auto-maximize on mobile
-      x: Math.max(0, startX),
-      y: Math.max(topMin, startY)
-    };
-
-    setWindows([...windows, newWindow]);
-    setZCounter(zCounter + 1);
+    const isNew = !windows.some(w => w.id === appId);
+    setWindows(prev => openWindow(prev, appId, appData, params, wmContext));
     setActiveId(appId);
-
-    // Track app open
-    trackAppOpen(appId, appData.title);
-
-    // Play open sound
-    if (soundEnabled) {
-      systemSounds.windowOpen();
+    if (isNew) {
+      trackAppOpen(appId, appData.title);
+      if (soundEnabled) systemSounds.windowOpen();
     }
   };
 
-  const openSettings = (tab = 'personalization') => {
-    openApp('settings', { initialTab: tab });
-  };
+  const openSettings = (tab = 'look') => openApp('settings', { initialTab: tab, tabRequest: {} });
 
-  const openProperties = (id) => {
-    setPropTargetId(id);
-    openApp('properties');
-  };
-
+  // Closing marks the window first so it can fade out (and, in tile mode,
+  // leave the layout at once so the others glide into place), then removes it.
   const closeApp = (appId) => {
-    setWindows(prev => prev.filter(w => w.id !== appId));
-    setActiveId(prev => prev === appId ? null : prev);
+    if (!windows.some(w => w.id === appId)) return;
+    if (soundEnabled) systemSounds.windowClose();
+    setWindows(prev => prev.map(w => (w.id === appId ? { ...w, closing: true } : w)));
+    setActiveId(current => (current === appId ? nextActive(windows, appId) : current));
+    // Keyboard focus goes to the next window, or back to the app's icon.
+    const next = activeId === appId ? nextActive(windows, appId) : activeId;
+    const target = document.getElementById(`window-${next}`) || document.querySelector(`[data-launch="${appId}"]`);
+    later(() => {
+      setWindows(prev => prev.filter(w => !(w.id === appId && w.closing)));
+      if (document.activeElement === document.body) target?.focus({ preventScroll: true });
+    }, prefersReducedMotion() ? 0 : 200);
   };
 
   const minimizeApp = (appId) => {
-    setWindows(prev => prev.map(w => w.id === appId ? { ...w, minimized: true } : w));
-    setActiveId(prev => prev === appId ? null : prev);
+    setWindows(prev => minimizeWindow(prev, appId));
+    setActiveId(current => (current === appId ? nextActive(windows, appId) : current));
   };
 
-  const restoreApp = (appId) => {
-    setWindows(prev => prev.map(w => w.id === appId ? { ...w, minimized: false, zIndex: zCounter + 1 } : w));
-    setZCounter(prev => prev + 1);
+  const restoreApp = (appId, params = {}) => {
+    setWindows(prev => restoreWindow(prev, appId, params, wmContext));
     setActiveId(appId);
   };
 
   const maximizeApp = (appId) => {
-    setWindows(prev => prev.map(w =>
-      w.id === appId ? { ...w, maximized: !w.maximized, zIndex: zCounter + 1 } : w
-    ));
-    setZCounter(prev => prev + 1);
+    setWindows(prev => toggleMaximize(prev, appId, wmContext));
     setActiveId(appId);
   };
 
   const focusApp = (appId) => {
-    setWindows(prev => prev.map(w =>
-      w.id === appId ? { ...w, zIndex: zCounter + 1 } : w
-    ));
-    setZCounter(prev => prev + 1);
-    setActiveId(appId);
+    setWindows(prev => focusWindow(prev, appId));
+    if (activeId !== appId) setActiveId(appId);
   };
 
   const centerApp = (appId) => {
-    setWindows(prev => prev.map(w => {
-      if (w.id === appId) {
-        const topMin = layoutMode === 'macos' ? 34 : 6;
-        const width = Math.min(800, window.innerWidth - 20);
-        const height = Math.min(600, window.innerHeight - topMin - 70);
-        const x = (window.innerWidth - width) / 2;
-        const y = Math.max(topMin, (window.innerHeight - height) / 2);
-        return {
-          ...w,
-          maximized: false,
-          x,
-          y,
-          width,
-          height,
-          zIndex: zCounter + 1
-        };
-      }
-      return w;
-    }));
-    setZCounter(prev => prev + 1);
+    setWindows(prev => centreWindow(prev, appId, viewport));
     setActiveId(appId);
   };
 
-  const shutdown = () => {
-    setIsShuttingDown(true);
-    try { window.close(); } catch { /* browsers block closing tabs not opened by script */ }
+  const setWindowGeometry = (appId, rect) => setWindows(prev => setGeometry(prev, appId, rect));
+
+  const makeMainApp = (appId) => {
+    setWindows(prev => makeMain(prev, appId));
+    setActiveId(appId);
   };
 
-  // NEW: Background State
-  const [background, setBackground] = useState('url(/wallpaper.png)');
+  const setWindowMode = (mode) => {
+    const next = mode === 'tile' ? 'tile' : 'float';
+    setWindowModeState(next);
+    writeStorage('windowMode', next);
+    // Entering tile mode un-maximises everything, or a maximised window would sit hidden behind the tiles.
+    if (next === 'tile') setWindows(prev => enforceLimits(prev.map(w => (w.maximized ? { ...w, maximized: false } : w)), { viewport, mode: 'tile' }, activeId));
+  };
+  const toggleWindowMode = () => setWindowMode(windowMode === 'tile' ? 'float' : 'tile');
 
-  // NEW: Taskbar Configuration State
-  const [taskbarConfig, setTaskbarConfig] = useState({
-    showAppNames: true,
-    showClock: true,
-    enableCalendar: true
-  });
+  // ── scheme and preferences ──────────────────────────────────────────
+  const [osTheme, setOSTheme] = useState(INITIAL_THEME);
+  const [fontSize, setFontSizeState] = useState(readFontSize);
+  const lastDark = useRef(THEMES[INITIAL_THEME].mode === 'dark' ? INITIAL_THEME : DARK_THEME);
 
-  const updateTaskbarConfig = (key, value) => {
-    setTaskbarConfig(prev => ({ ...prev, [key]: value }));
+  // Layout effect, not a passive one: apps that read computed colours in
+  // their own effects (Snake, Maze) must see the new scheme.
+  useLayoutEffect(() => { applyScheme(osTheme, fontSize); }, [osTheme, fontSize]);
+
+  const updateOSTheme = (key) => {
+    const resolved = matchThemeKey(key);
+    if (!resolved) return;
+    if (THEMES[resolved].mode === 'dark') lastDark.current = resolved;
+    setOSTheme(resolved);
+    writeStorage('osTheme', resolved);
+    writeStorage('site-theme', THEMES[resolved].mode);
+    trackThemeChange(resolved);
+  };
+  const toggleLight = () => updateOSTheme(THEMES[osTheme].mode === 'light' ? lastDark.current : 'paper');
+
+  const setFontSize = (size) => {
+    setFontSizeState(size);
+    writeStorage('themeConfig', JSON.stringify({ fontSize: size }));
   };
 
-  // NEW: Snap State for Global Preview
-  const [snapState, setSnapState] = useState(null);
+  // The dots behind the desktop.
+  const [dotsOn, setDotsState] = useState(() => readJSON('desktopDots', true) !== false);
+  const setDotsOn = (on) => {
+    setDotsState(on);
+    writeStorage('desktopDots', JSON.stringify(on));
+  };
 
-  // Sound Effects
-  const [soundEnabled, setSoundEnabled] = useState(() => {
+  // ── launcher ────────────────────────────────────────────────────────
+  const toggleLauncher = () => setLauncherOpen(open => !open);
+
+  // A link that reproduces this scheme and the active window (README: deep linking).
+  const copySetupLink = async () => {
+    const params = new URLSearchParams();
+    if (osTheme !== DEFAULT_THEME) params.set('theme', osTheme);
+    if (activeId) params.set('open', activeId);
+    const url = `${window.location.origin}/os/${params.size ? `?${params}` : ''}`;
     try {
-      const saved = localStorage.getItem('soundEnabled');
-      return saved !== null ? JSON.parse(saved) : false;
-    } catch { return false; }
-  });
-
-  const toggleSound = () => {
-    const newValue = !soundEnabled;
-    setSoundEnabled(newValue);
-    localStorage.setItem('soundEnabled', JSON.stringify(newValue));
-    systemSounds.setEnabled(newValue);
-  };
-
-  // Initialize sound system
-  useEffect(() => {
-    systemSounds.setEnabled(soundEnabled);
-  }, [soundEnabled]);
-
-  // NEW: Theme Configuration State
-  const [themeConfig, setThemeConfig] = useState(() => {
-    try {
-      const saved = localStorage.getItem('themeConfig');
-      return saved ? JSON.parse(saved) : {
-        accentColor: '#3daee9',
-        iconTheme: 'default',
-        windowOpacity: 0.95,
-        fontSize: 'medium',
-        retroMode: false
-      };
+      await navigator.clipboard.writeText(url);
+      notify('Link copied.');
     } catch {
-      return { accentColor: '#3daee9', iconTheme: 'default', windowOpacity: 0.95, fontSize: 'medium', retroMode: false };
+      notify('This browser blocked the clipboard.');
     }
-  });
-
-  // NEW: Global OS Theme State (for User Profile themes)
-  const [osTheme, setOSTheme] = useState(() => {
-    return urlTheme || localStorage.getItem('osTheme') || 'default';
-  });
-
-  const updateOSTheme = (themeName) => {
-    setOSTheme(themeName);
-    localStorage.setItem('osTheme', themeName);
-
-    // Track theme change
-    trackThemeChange(themeName);
-
-    const themeData = THEMES[themeName];
-    if (themeData) notify(`Theme changed to ${themeData.name}`, '🎨');
   };
-
-  // Layout Mode (default / win11 / macos)
-  const [layoutMode, setLayoutMode] = useState(() => urlLayout || localStorage.getItem('layoutMode') || 'default');
-  const updateLayoutMode = (mode) => {
-    setLayoutMode(mode);
-    localStorage.setItem('layoutMode', mode);
-  };
-
-  // Re-flow desktop icons to fit when the layout's free height changes.
-  // Icons are draggable state, so a fresh grid must be pushed, not derived.
-  useEffect(() => {
-    layoutRef.current = layoutMode;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reflow grid to the new layout's available height
-    setDesktopIcons(computeIconLayout(layoutMode));
-  }, [layoutMode]);
-
-  // Command Palette
-  const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false);
-  const toggleCmdPalette = () => setCmdPaletteOpen(o => !o);
-
-  // PWA install prompt — Chrome/Edge fire beforeinstallprompt when the app
-  // is installable; we stash the event so the palette can offer "Install"
-  const [installPrompt, setInstallPrompt] = useState(null);
-  useEffect(() => {
-    const onPrompt = (e) => {
-      e.preventDefault();
-      setInstallPrompt(e);
-    };
-    window.addEventListener('beforeinstallprompt', onPrompt);
-    return () => window.removeEventListener('beforeinstallprompt', onPrompt);
-  }, []);
-
-  const promptInstall = async () => {
-    if (!installPrompt) return;
-    installPrompt.prompt();
-    const choice = await installPrompt.userChoice;
-    if (choice.outcome === 'accepted') notify('AbhinavOS installed — find it in your app launcher!', '📦');
-    setInstallPrompt(null);
-  };
-
-  // NEW: Particle Effects Toggle
-  const [particlesEnabled, setParticlesEnabled] = useState(() => {
-    try {
-      const saved = localStorage.getItem('particlesEnabled');
-      return saved !== null ? JSON.parse(saved) : true;
-    } catch { return true; }
-  });
-
-  const toggleParticles = () => {
-    const newValue = !particlesEnabled;
-    setParticlesEnabled(newValue);
-    localStorage.setItem('particlesEnabled', JSON.stringify(newValue));
-  };
-
-  const updateThemeConfig = (key, value) => {
-    setThemeConfig(prev => {
-      const updated = { ...prev, [key]: value };
-      localStorage.setItem('themeConfig', JSON.stringify(updated));
-      return updated;
-    });
-  };
-
-  const resetThemeConfig = () => {
-    const defaultTheme = {
-      accentColor: '#3daee9',
-      iconTheme: 'default',
-      windowOpacity: 0.95,
-      fontSize: 'medium',
-      retroMode: false
-    };
-    setThemeConfig(defaultTheme);
-    localStorage.setItem('themeConfig', JSON.stringify(defaultTheme));
-  };
-
-  // Apply OS theme colors as CSS variables
-  useEffect(() => {
-    const t = THEMES[osTheme] || THEMES.default;
-    const root = document.documentElement;
-
-    root.style.setProperty('--os-theme-bg', t.bg);
-    root.style.setProperty('--os-theme-bg-gradient', t.bgGradient || t.bg);
-    root.style.setProperty('--os-theme-card-bg', t.cardBg);
-    root.style.setProperty('--os-theme-card-border', t.cardBorder || 'rgba(255,255,255,0.08)');
-    root.style.setProperty('--os-theme-accent', t.accent);
-    root.style.setProperty('--os-theme-accent-soft', t.accentSoft || 'rgba(255,255,255,0.1)');
-    root.style.setProperty('--os-theme-text', t.text);
-    root.style.setProperty('--os-theme-text-secondary', t.textSecondary || '#888');
-    root.style.setProperty('--os-theme-particle', t.particleColor);
-    root.style.setProperty('--os-theme-glow', t.glow || 'rgba(255,255,255,0.2)');
-    root.style.setProperty('--os-theme-success', t.success || '#2ecc71');
-    root.style.setProperty('--os-theme-warning', t.warning || '#f1c40f');
-    root.style.setProperty('--os-theme-error', t.error || '#e74c3c');
-  }, [osTheme]);
-
-  // Apply accent color to CSS variables. '#3daee9' is the untouched default:
-  // unless the user picked a custom accent, the OS theme's accent wins
-  // (otherwise every non-default theme would lose its accent on reload).
-  useEffect(() => {
-    const themeAccent = (THEMES[osTheme] || THEMES.default).accent;
-    const accent = themeConfig.accentColor !== '#3daee9' ? themeConfig.accentColor : themeAccent;
-    document.documentElement.style.setProperty('--accent', accent);
-    document.documentElement.style.setProperty('--os-theme-accent', accent);
-
-    document.documentElement.style.setProperty('--window-opacity', themeConfig.windowOpacity);
-    document.documentElement.classList.toggle('retro-mode', themeConfig.retroMode);
-
-    // Font size
-    const fontSizeMap = { small: '12px', medium: '14px', large: '16px', xlarge: '18px' };
-    document.documentElement.style.setProperty('--base-font-size', fontSizeMap[themeConfig.fontSize] || '14px');
-  }, [themeConfig, osTheme]);
 
   return (
     <OSContext.Provider value={{
       windows, activeId, openApp, closeApp, minimizeApp, maximizeApp, restoreApp, focusApp, centerApp,
-      shutdown, isShuttingDown,
-      openProperties, propTargetId, openSettings,
-      hiddenApps, toggleHideApp,
-      desktopIcons, moveIcon, resetIcons,
-      background, setBackground, // Exported Background Logic
-      taskbarConfig, updateTaskbarConfig, // Exported Taskbar Configuration
-      themeConfig, updateThemeConfig, resetThemeConfig, // Exported Theme Configuration
-      osTheme, updateOSTheme, // Global OS Theme
-      particlesEnabled, toggleParticles, // Particle Effects Toggle
-      soundEnabled, toggleSound, // Sound Effects
-      snapState, setSnapState, // Global Snap Preview State
-      notifications, notify, dismissNotification, // Toast Notifications
-      isMobile, // Export isMobile for other components
-      layoutMode, updateLayoutMode, // Layout Mode
-      cmdPaletteOpen, setCmdPaletteOpen, toggleCmdPalette, // Command Palette
-      canInstall: !!installPrompt, promptInstall // PWA install
+      setWindowGeometry, makeMainApp,
+      windowMode, setWindowMode, toggleWindowMode,
+      viewport, isMobile,
+      openSettings,
+      osTheme, updateOSTheme, toggleLight, fontSize, setFontSize,
+      dotsOn, setDotsOn,
+      soundEnabled, toggleSound,
+      notifications, notify, dismissNotification,
+      launcherOpen, setLauncherOpen, toggleLauncher,
+      copySetupLink,
     }}>
       {children}
     </OSContext.Provider>
