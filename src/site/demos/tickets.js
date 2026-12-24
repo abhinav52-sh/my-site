@@ -2,7 +2,7 @@
 // as you scroll, search, payment, and a live chat between two phones.
 import { esc, icon, money, stage } from './kit.js';
 
-const EVENTS = [
+export const EVENTS = [
   ['Harbour Lights', 'Music', 'Sat 14 Mar, 7:30 pm', 'Pier Hall', 48, 0], ['Night Market Comedy', 'Comedy', 'Fri 20 Mar, 8:00 pm', 'The Cellar', 25, 1],
   ['City Finals', 'Sports', 'Sun 22 Mar, 3:00 pm', 'North Arena', 60, 2], ['Paper Boats', 'Theatre', 'Thu 26 Mar, 7:00 pm', 'Little Theatre', 35, 3],
   ['Low Tide', 'Music', 'Sat 28 Mar, 9:00 pm', 'Warehouse 9', 30, 4], ['Open Mic Final', 'Comedy', 'Wed 1 Apr, 8:00 pm', 'The Cellar', 15, 5],
@@ -11,7 +11,7 @@ const EVENTS = [
 const KINDS = ['All', 'Music', 'Comedy', 'Sports', 'Theatre'];
 
 // Posters are drawn, not photographed.
-const HUES = [['#3b2a8c', '#ff9fc6'], ['#d3246f', '#ffcd42'], ['#0a6fbd', '#8bdb90'], ['#ffcd42', '#6440d6'], ['#0b2027', '#74c6f8'], ['#ff8a5c', '#0b2027'], ['#1c8540', '#fff3c4'], ['#ff9fc6', '#3b2a8c']];
+export const HUES = [['#3b2a8c', '#ff9fc6'], ['#d3246f', '#ffcd42'], ['#0a6fbd', '#8bdb90'], ['#ffcd42', '#6440d6'], ['#0b2027', '#74c6f8'], ['#ff8a5c', '#0b2027'], ['#1c8540', '#fff3c4'], ['#ff9fc6', '#3b2a8c']];
 const poster = (e) => {
   const [a, b] = HUES[e.art];
   const ring = Array.from({ length: 5 }, (_, i) => `<circle cx="150" cy="70" r="${14 + i * 17}"/>`).join('');

@@ -39,6 +39,6 @@ export const THEMES = {
   },
 };
 
-export const THEME_ORDER = ['paper', 'carrier', 'phosphor', 'amber', 'blueprint'];
-export const DEFAULT_THEME = 'paper'; // os/index.html repeats the five grounds
-export const DARK_THEME = 'carrier';
+export const THEME_ORDER = ['carrier', 'paper', 'phosphor', 'amber', 'blueprint'];
+export const DEFAULT_THEME = 'carrier'; // os/index.html repeats the five grounds
+export const LIGHT_THEME = 'paper';

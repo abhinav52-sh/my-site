@@ -2,9 +2,9 @@
 // is worked out here from the past prices. Drag a past price and it follows.
 import { icon, money, stage } from './kit.js';
 
-const SHOPS = ['Shop A', 'Shop B', 'Shop C'];
+export const SHOPS = ['Shop A', 'Shop B', 'Shop C'];
 // name, price now at each shop, the last ten weeks at the cheapest shop
-const ITEMS = [
+export const ITEMS = [
   ['Sourdough bread', [4.5, 5.2, 4.9], [5.4, 5.3, 5.4, 5.1, 5.0, 5.1, 4.8, 4.7, 4.6, 4.5]],
   ['Milk, 2 litres', [3.6, 3.1, 3.4], [3.0, 3.0, 3.1, 3.3, 3.2, 3.1, 3.2, 3.0, 3.1, 3.1]],
   ['Olive oil', [13.0, 12.5, 11.0], [9.0, 9.2, 9.6, 9.5, 10.0, 10.3, 10.2, 10.7, 10.8, 11.0]],

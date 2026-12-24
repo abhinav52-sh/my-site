@@ -4,12 +4,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#e4eeec" />
+  <meta name="theme-color" content="#0e2830" />
   <!-- Before first paint: the ground of the scheme this visitor will get (the
        rules are in OSContext.jsx, the grounds in themes.js), and nothing else,
        so coming from the main site is a fade on one colour. -->
-  <script>(function(){try{var d=document.documentElement,l=localStorage,g={paper:'#e4eeec',carrier:'#0e2830',phosphor:'#112b20',amber:'#33201c',blueprint:'#142550'},f=function(t){t=(t||'').trim().toLowerCase();return g[t]?t:{terminal:'phosphor',forest:'phosphor',clay:'amber',synthwave:'blueprint'}[t]||(/^(signal|field|siren|kiln|light)$/.test(t)?'paper':/^(nightpress|carbon|default|tokyonight|dracula|catppuccin|nord|rosepine|oceanic|gruvbox|cyberpunk|sunset|petrol|dark)$/.test(t)?'carrier':'')},m=function(k){return k==='paper'?'light':'dark'},s=l.getItem('site-theme'),o=l.getItem('uiV4')?f(l.getItem('osTheme')):'',k=f(new URLSearchParams(location.search).get('theme'))||(o&&(!s||m(o)===s)?o:s==='dark'?'carrier':'paper');d.dataset.schemeMode=d.dataset.theme=m(k);d.style.setProperty('--bg',g[k])}catch(e){}})()</script>
-  <style>html{background:var(--bg,#e4eeec);color-scheme:light}html[data-scheme-mode=dark]{color-scheme:dark}body{margin:0}noscript p{padding:40px;font:18px/1.5 system-ui,sans-serif}@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>
+  <script>(function(){try{var d=document.documentElement,l=localStorage,g={paper:'#e4eeec',carrier:'#0e2830',phosphor:'#112b20',amber:'#33201c',blueprint:'#142550'},f=function(t){t=(t||'').trim().toLowerCase();return g[t]?t:{terminal:'phosphor',forest:'phosphor',clay:'amber',synthwave:'blueprint'}[t]||(/^(signal|field|siren|kiln|light)$/.test(t)?'paper':/^(nightpress|carbon|default|tokyonight|dracula|catppuccin|nord|rosepine|oceanic|gruvbox|cyberpunk|sunset|petrol|dark)$/.test(t)?'carrier':'')},m=function(k){return k==='paper'?'light':'dark'},s=l.getItem('site-theme'),o=l.getItem('uiV4')?f(l.getItem('osTheme')):'',k=f(new URLSearchParams(location.search).get('theme'))||(o&&(!s||m(o)===s)?o:s==='light'?'paper':'carrier');d.dataset.schemeMode=d.dataset.theme=m(k);d.style.setProperty('--bg',g[k])}catch(e){}})()</script>
+  <style>html{background:var(--bg,#0e2830);color-scheme:dark}html[data-scheme-mode=light]{color-scheme:light}body{margin:0}noscript p{padding:40px;font:18px/1.5 system-ui,sans-serif}@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>
   <link rel="preload" href="/fonts/site-sans.woff2" as="font" type="font/woff2" crossorigin />
   <title>AbhinavOS, a desktop by Abhinav Sharma</title>
   <meta name="description" content="A small desktop that runs in your browser, with a terminal, network tools and games." />

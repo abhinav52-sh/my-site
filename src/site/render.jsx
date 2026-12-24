@@ -39,8 +39,8 @@ const Head = ({ name }) => {
       <script dangerouslySetInnerHTML={{ __html: BOOT }} />
       <link rel="preload" href="/fonts/site-sans.woff2" as="font" type="font/woff2" crossOrigin="" />
       {name === 'home' && <link rel="preload" href="/img/dots.bin" as="fetch" crossOrigin="" />}
-      <meta name="theme-color" content="#e4eeec" />
-      <meta name="color-scheme" content="light dark" />
+      <meta name="theme-color" content="#0e2830" />
+      <meta name="color-scheme" content="dark light" />
       <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
       <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192.png" />
       <link rel="apple-touch-icon" href="/pwa-192.png" />

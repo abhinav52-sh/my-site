@@ -3,7 +3,7 @@
 import { stage } from './kit.js';
 
 const SOURCES = { listing: 'App listing', app: 'Android app', web: 'Public source' };
-const PRODUCTS = {
+export const PRODUCTS = {
   'Door lock': {
     listing: 'Unlock your front door from anywhere. Works over Bluetooth and Wi-Fi. Made by Hallway Labs.',
     app: 'uses-permission: BLUETOOTH_CONNECT, ACCESS_FINE_LOCATION. http://api.hallway.example/v1',
@@ -21,7 +21,7 @@ const PRODUCTS = {
   },
 };
 // field name, where to look, what to match, how to read it
-const RULES = [
+export const RULES = [
   ['Maker', 'listing', /Made by ([A-Z]\w+(?: [A-Z]\w+)?)/, (m) => m[1]],
   ['Connects by', 'listing', /(?:over|to) ((?:Bluetooth|Wi-Fi|Zigbee)(?: and (?:Bluetooth|Wi-Fi|Zigbee))?)/, (m) => m[1]],
   ['App may use', 'app', /uses-permission: ([A-Z_, ]+)/, (m) => m[1].split(', ').map((p) => ({ BLUETOOTH_CONNECT: 'Bluetooth', ACCESS_FINE_LOCATION: 'location', CAMERA: 'camera', RECORD_AUDIO: 'microphone' })[p]).join(', ')],

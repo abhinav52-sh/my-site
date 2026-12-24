@@ -25,7 +25,7 @@ Cloudflare Pages builds it (build command `npm run build`, output directory `dis
 | Path | What |
 |------|------|
 | `src/site/content.js` | The words on the main site |
-| `src/site/` | Pages, styles, the 3,999 dots (`field.js`, `shapes.js`) and the live training demo (`fed.js`), a working copy of each project (`demos/`) and the VR room (`vr.js`, fetched only on a headset) |
+| `src/site/` | Pages, styles, the 3,999 dots (`field.js`, `shapes.js`) and the live training demo (`fed.js`), a working copy of each project (`demos/`) and the VR rooms (`vr.js`, `vr/`, fetched only on a headset) |
 | `src/components/`, `src/context/`, `src/data/apps.js` | The desktop |
 | `src/game/` | The game |
 | `scripts/site-pages.js` | Turns `src/site` into static HTML at build time |

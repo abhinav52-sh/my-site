@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { APPS } from '../data/apps';
 import { systemSounds } from '../utils/sounds';
-import { THEMES, DEFAULT_THEME, DARK_THEME } from '../data/themes';
+import { THEMES, DEFAULT_THEME, LIGHT_THEME } from '../data/themes';
 import { matchThemeKey } from '../data/themeMigration';
 import { trackAppOpen, trackThemeChange } from '../utils/analytics';
 import { isMobileView, readViewport } from '../utils/layout';
@@ -48,7 +48,7 @@ const savedTheme = () => {
   const own = matchThemeKey(readStorage('osTheme'));
   const site = readStorage('site-theme');
   if (own && (!site || THEMES[own].mode === site)) return own;
-  return site === 'dark' ? DARK_THEME : DEFAULT_THEME;
+  return site === 'light' ? LIGHT_THEME : DEFAULT_THEME;
 };
 const INITIAL_THEME = urlTheme || savedTheme();
 
@@ -216,7 +216,7 @@ export const OSProvider = ({ children }) => {
   // ── scheme and preferences ──────────────────────────────────────────
   const [osTheme, setOSTheme] = useState(INITIAL_THEME);
   const [fontSize, setFontSizeState] = useState(readFontSize);
-  const lastDark = useRef(THEMES[INITIAL_THEME].mode === 'dark' ? INITIAL_THEME : DARK_THEME);
+  const lastDark = useRef(THEMES[INITIAL_THEME].mode === 'dark' ? INITIAL_THEME : DEFAULT_THEME);
 
   // Layout effect, not a passive one: apps that read computed colours in
   // their own effects (Snake, Maze) must see the new scheme.
